@@ -1,15 +1,15 @@
 # Ali Mohsen Maruf
 
-> Personal portfolio of Ali Mohsen Maruf, a student, researcher, and builder based in Savar, Bangladesh. His work spans digital products, design, teaching, and spatial research.
+> Personal portfolio of Ali Mohsen Maruf, a Geography and Environment student at Jahangirnagar University in Savar, Bangladesh. His work spans digital products, campus content, teaching, and spatial research.
 
 ## About
 
-Ali studies Geography and Environment at Jahangirnagar University. His interests include digital products, research, teaching, design, and geography. This portfolio collects selected projects, experience, and notes.
+Ali studies Geography and Environment at Jahangirnagar University. He builds digital products, teaches, and does spatial research. He is exploring a new direction for Made in Campus through content creation on its Facebook page.
 
 ## Selected projects
 
-- [AmarApply](https://scholarships.amarapply.com): Scholarship discovery and information platform.
-- [Made in Campus](https://madeincampus.live): A project built for campus life.
+- [AmarApply](https://amarapply.com): Unfinished education technology project. Its initial idea was to bring scholarship applications together in one place.
+- [Made in Campus Facebook page](https://www.facebook.com/madeincampus.bd): Exploring content creation and a new direction for the Made in Campus project.
 - [DMus.app](https://dmus.app): A storefront tool for social sellers in Bangladesh, with orders sent to WhatsApp.
 - [JU land cover assessment](https://www.linkedin.com/posts/alimohsenmaruf_gis-qgis-spatialanalysis-activity-7510648950807314432-EwSI): Preliminary QGIS assessment of land cover at Jahangirnagar University.
 
