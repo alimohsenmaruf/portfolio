@@ -5,7 +5,7 @@ const message = document.getElementById('login-message');
 const inbox = document.getElementById('admin-inbox');
 const loginCard = document.querySelector('.admin-login');
 const introCard = document.querySelector('.admin-shell .ask-head');
-const cards = document.getElementById('admin-list');
+const rows = document.getElementById('admin-list');
 const count = document.getElementById('admin-count');
 const exportMessage = document.getElementById('export-message');
 let key = '';
@@ -21,30 +21,33 @@ function dateLabel(value) { return new Intl.DateTimeFormat(undefined, { dateStyl
 function render(items) {
   allItems = items;
   count.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
-  cards.replaceChildren();
+  rows.replaceChildren();
   if (!items.length) {
-    const empty = document.createElement('p');
-    empty.className = 'empty-state';
+    const row = document.createElement('tr');
+    const empty = document.createElement('td');
+    empty.colSpan = 5;
+    empty.className = 'admin-empty';
     empty.textContent = 'No questions have arrived yet.';
-    cards.append(empty);
+    row.append(empty);
+    rows.append(row);
     return;
   }
   for (const item of items) {
-    const article = document.createElement('article');
-    article.className = 'question-card';
-    const meta = document.createElement('div');
-    meta.className = 'question-meta';
+    const row = document.createElement('tr');
+    const questionCell = document.createElement('th');
+    questionCell.scope = 'row';
+    questionCell.className = 'admin-question';
+    const fromCell = document.createElement('td');
     const who = document.createElement('span');
     who.textContent = item.name || 'Anonymous';
+    fromCell.append(who);
+    const dateCell = document.createElement('td');
     const date = document.createElement('time');
     date.dateTime = item.createdAt;
     date.textContent = dateLabel(item.createdAt);
-    meta.append(who, date);
-    const body = document.createElement('p');
-    body.className = 'question-body';
-    body.textContent = item.question;
-    const controls = document.createElement('div');
-    controls.className = 'admin-controls';
+    dateCell.append(date);
+    questionCell.textContent = item.question;
+    const statusCell = document.createElement('td');
     const select = document.createElement('select');
     select.setAttribute('aria-label', `Status for question from ${who.textContent}`);
     for (const [value, label] of Object.entries(labels)) {
@@ -55,6 +58,9 @@ function render(items) {
       select.append(option);
     }
     select.className = `status-${item.status}`;
+    statusCell.append(select);
+    const actionsCell = document.createElement('td');
+    actionsCell.className = 'admin-actions-cell';
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'delete-question';
@@ -100,9 +106,9 @@ function render(items) {
         deleteButton.disabled = false;
       }
     });
-    controls.append(select, deleteButton);
-    article.append(meta, body, controls);
-    cards.append(article);
+    actionsCell.append(deleteButton);
+    row.append(questionCell, fromCell, dateCell, statusCell, actionsCell);
+    rows.append(row);
   }
 }
 async function load() {

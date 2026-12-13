@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/style.css?v=5">
-  <link rel="stylesheet" href="/assets/css/ask.css?v=5">
+  <link rel="stylesheet" href="/assets/css/ask.css?v=7">
 </head>
 <body class="ask-page admin-page">
   <nav class="nav" aria-label="Main"><a class="mark" href="/">Ali Mohsen Maruf</a><a href="/">Home</a><a class="cta" href="/ask">Public inbox</a></nav>
@@ -40,10 +40,15 @@
         </div>
       </div>
       <p id="export-message" class="message" role="status" aria-live="polite"></p>
-      <div id="admin-list" class="question-list"></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th scope="col">Question</th><th scope="col">From</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody id="admin-list"></tbody>
+        </table>
+      </div>
     </section>
   </main>
   <footer class="ask-footer"><a href="/">Ali Mohsen Maruf</a><span>Admin inbox</span></footer>
-  <script src="/assets/js/admin.js?v=7" defer></script>
+  <script src="/assets/js/admin.js?v=8" defer></script>
 </body>
 </html>
