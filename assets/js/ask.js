@@ -41,6 +41,19 @@ function stopPhysics() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0; previousFrame = 0; accumulator = 0;
 }
+function containBody(body) {
+  const bounds = body.bounds;
+  let dx = 0, dy = 0;
+  if (bounds.min.x < 1) dx = 1 - bounds.min.x;
+  else if (bounds.max.x > stageWidth - 1) dx = stageWidth - 1 - bounds.max.x;
+  if (bounds.min.y < 1) dy = 1 - bounds.min.y;
+  else if (bounds.max.y > stageHeight - 1) dy = stageHeight - 1 - bounds.max.y;
+  if (!dx && !dy) return;
+  Body.translate(body, { x: dx, y: dy });
+  const vx = body.velocity.x, vy = body.velocity.y;
+  if ((dx > 0 && vx < 0) || (dx < 0 && vx > 0)) Body.setVelocity(body, { x: 0, y: vy });
+  if ((dy > 0 && vy < 0) || (dy < 0 && vy > 0)) Body.setVelocity(body, { x: body.velocity.x, y: 0 });
+}
 function step(time) {
   const cards = cardList();
   if (!cards.length || document.hidden || reducedMotion.matches) { stopPhysics(); return; }
@@ -50,6 +63,7 @@ function step(time) {
   let steps = 0;
   while (accumulator >= STEP_MS && steps < 3) {
     Engine.update(engine, STEP_MS);
+    for (const body of bodies.values()) if (!body.isSleeping) containBody(body);
     accumulator -= STEP_MS;
     steps++;
   }
@@ -232,6 +246,7 @@ function makeDraggable(card, body) {
     if (drag.constraint) drag.constraint.pointA = { x, y };
     if (reducedMotion.matches) {
       Body.setPosition(body, { x: x + drag.offsetX, y: y + drag.offsetY });
+      containBody(body);
       paint(card, body);
     }
     startPhysics();
@@ -247,7 +262,7 @@ function makeDraggable(card, body) {
     const x = Math.max(card.offsetWidth / 2, Math.min(list.clientWidth - card.offsetWidth / 2, body.position.x + dx));
     const y = Math.max(card.offsetHeight / 2, Math.min(stageHeight - card.offsetHeight / 2, body.position.y + dy));
     Sleeping.set(body, false); Body.setPosition(body, { x, y });
-    Body.setVelocity(body, { x: dx / 5, y: dy / 5 }); startPhysics();
+    containBody(body); Body.setVelocity(body, { x: dx / 5, y: dy / 5 }); startPhysics();
   });
 }
 function render(items) {
