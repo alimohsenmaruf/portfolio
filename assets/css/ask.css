@@ -33,8 +33,11 @@
 .section-title h2{margin-top:8px;font:700 clamp(31px,8vw,43px)/.94 var(--d);letter-spacing:-.06em}
 .section-title h2 span{color:var(--g)}
 .count-badge{flex:none;padding:7px 11px;border:1px solid #10231b2d;border-radius:99px;color:var(--mut);font:600 11px var(--d)}
-.question-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.question-card{min-width:0;padding:18px 17px 16px;border:1px solid #10231b20;border-radius:17px;background:#f7f8f3;box-shadow:0 5px 18px #10231b08;will-change:transform}
+.canvas-hint{margin:-4px 0 10px;color:var(--mut);font:500 12px/1.4 var(--d)}
+.question-list{position:relative;min-height:460px;overflow:hidden;border:1px solid #10231b1a;border-radius:20px;background-color:#e9eee7;background-image:radial-gradient(#1e5a3c20 1px,transparent 1px);background-size:18px 18px;box-shadow:inset 0 0 45px #1e5a3c0b;touch-action:pan-y;isolation:isolate}
+.question-card{position:absolute;top:0;left:0;z-index:1;min-width:0;padding:18px 17px 16px;border:1px solid #10231b25;border-radius:17px;background:#f7f8f3;box-shadow:0 8px 20px #10231b15;will-change:transform;user-select:none;touch-action:none;cursor:grab}
+.question-card:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.question-card.is-dragging{z-index:2;cursor:grabbing;box-shadow:0 18px 35px #10231b30}
 .question-meta{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font:600 11px/1.35 var(--d)}
 .question-meta time{text-align:right;font-weight:400}
 .question-body{margin:14px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:400 18px/1.34 var(--s)}
@@ -71,7 +74,6 @@
   .form-foot{flex-direction:row;align-items:center;justify-content:space-between}
   .form-foot .submit-btn{width:auto;min-width:175px}
   .ask-footer{flex-direction:row;align-items:center;justify-content:space-between;padding-inline:5vw}
-  .question-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .admin-controls{flex-direction:row;align-items:center;justify-content:flex-start}
   .admin-controls select{min-height:38px}
   .section-title{flex-direction:row;align-items:flex-end;justify-content:space-between}
@@ -100,11 +102,6 @@
   .ask-head{grid-column:span 5}
   .form-card{grid-column:span 7}
   .questions{grid-column:1/-1}
-  .question-list{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense}
-  .question-card{grid-column:span 4;min-height:178px}
-  .question-card:nth-child(6n+1){grid-column:span 5}
-  .question-card:nth-child(6n+2){grid-column:span 7}
-  .question-card:nth-child(6n+5){grid-column:span 6}
   .empty-state{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.question-card{will-change:auto}}
