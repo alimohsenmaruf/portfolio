@@ -6,7 +6,7 @@ const message = document.getElementById('form-message');
 const list = document.getElementById('question-list');
 const badge = document.getElementById('question-count');
 const labels = { delivered: 'Delivered', seen: 'Seen', answered: 'Answered', rejected: 'Rejected' };
-const { Engine, Bodies, Body, Composite, Sleeping } = Matter;
+const { Engine, Bodies, Body, Composite, Constraint, Sleeping } = Matter;
 const engine = Engine.create({ enableSleeping: true });
 engine.gravity.y = 1;
 engine.gravity.scale = .001;
@@ -29,7 +29,7 @@ function cardList() { return [...list.querySelectorAll('.question-card')]; }
 function paint(card, body) {
   const { x, y } = body.position;
   if (Math.abs(x - card._paintX) < .015 && Math.abs(y - card._paintY) < .015 && Math.abs(body.angle - card._paintAngle) < .0001) return;
-  card.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) translate(-50%,-50%) rotate(${body.angle.toFixed(4)}rad)`;
+  card.style.transform = `translate3d(${x.toFixed(3)}px,${y.toFixed(3)}px,0) translate(-50%,-50%) rotate(${body.angle.toFixed(5)}rad)`;
   card._paintX = x; card._paintY = y; card._paintAngle = body.angle;
 }
 function startPhysics() {
@@ -85,6 +85,40 @@ function makeBody(card, x, y) {
     sleepThreshold: 50,
   });
 }
+function beginConstraint() {
+  if (!drag || drag.constraint) return;
+  const { body, card, pointerX, pointerY } = drag;
+  const dx = pointerX - body.position.x, dy = pointerY - body.position.y;
+  const cos = Math.cos(body.angle), sin = Math.sin(body.angle);
+  const pointB = { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+  Sleeping.set(body, false);
+  drag.constraint = Constraint.create({
+    bodyB: body,
+    pointA: { x: pointerX, y: pointerY },
+    pointB,
+    length: 0,
+    stiffness: .28,
+    damping: .16,
+  });
+  Composite.add(engine.world, drag.constraint);
+  card.classList.add('is-dragging');
+  startPhysics();
+}
+function clearDrag({ fling = false } = {}) {
+  if (!drag) return;
+  const current = drag;
+  clearTimeout(current.timer);
+  if (current.constraint) Composite.remove(engine.world, current.constraint);
+  current.card.classList.remove('is-dragging');
+  drag = null;
+  if (fling && current.constraint) {
+    const vx = Math.max(-20, Math.min(20, current.body.velocity.x + current.vx * .2));
+    const vy = Math.max(-20, Math.min(20, current.body.velocity.y + current.vy * .2));
+    Body.setVelocity(current.body, { x: vx, y: vy });
+    Body.setAngularVelocity(current.body, Math.max(-.08, Math.min(.08, current.vx * .002)));
+  }
+  startPhysics();
+}
 function layoutJar({ rebuild = false, addedIds = new Set() } = {}) {
   const cards = cardList();
   if (!cards.length) { list.style.height = ''; stopPhysics(); return; }
@@ -106,7 +140,7 @@ function layoutJar({ rebuild = false, addedIds = new Set() } = {}) {
   stageHeight = Math.max(440, 140 + rows * layer + maxCardHeight * .5);
   list.style.height = `${stageHeight}px`;
   if (rebuild) {
-    if (drag) { drag.card.classList.remove('is-dragging'); drag = null; }
+    clearDrag();
     for (const body of bodies.values()) Composite.remove(engine.world, body);
     bodies.clear();
   } else if (stageHeight > oldHeight && oldHeight > 0) {
@@ -165,44 +199,44 @@ function makeDraggable(card, body) {
     event.preventDefault(); card.setPointerCapture(event.pointerId);
     const rect = list.getBoundingClientRect();
     const touch = event.pointerType === 'touch';
-    drag = { body, card, mode: touch ? 'pending' : 'drag', dx: event.clientX - rect.left - body.position.x, dy: event.clientY - rect.top - body.position.y, lastX: body.position.x, lastY: body.position.y, lastTime: event.timeStamp, pointerY: event.clientY };
+    const pointerX = event.clientX - rect.left, pointerY = event.clientY - rect.top;
+    drag = { body, card, mode: touch ? 'pending' : 'drag', pointerX, pointerY, offsetX: body.position.x - pointerX, offsetY: body.position.y - pointerY, lastPointerX: event.clientX, lastPointerY: event.clientY, lastTime: event.timeStamp, vx: 0, vy: 0 };
     if (touch) drag.timer = setTimeout(() => {
-      if (drag?.card === card && drag.mode === 'pending') { drag.mode = 'drag'; Sleeping.set(body, false); card.classList.add('is-dragging'); startPhysics(); }
+      if (drag?.card === card && drag.mode === 'pending') { drag.mode = 'drag'; beginConstraint(); }
     }, 220);
-    else { Sleeping.set(body, false); card.classList.add('is-dragging'); startPhysics(); }
+    else beginConstraint();
   });
   card.addEventListener('pointermove', event => {
     if (!drag || drag.card !== card) return;
     if (drag.mode === 'pending') {
-      const dx = event.clientX - (drag.lastPointerX ?? event.clientX);
-      const dy = event.clientY - drag.pointerY;
-      if (Math.hypot(dx, dy) < 8) { drag.lastPointerX = event.clientX; return; }
+      const dx = event.clientX - drag.lastPointerX;
+      const dy = event.clientY - drag.lastPointerY;
+      if (Math.hypot(dx, dy) < 8) { drag.lastPointerX = event.clientX; drag.lastPointerY = event.clientY; return; }
       clearTimeout(drag.timer);
       if (Math.abs(dy) > Math.abs(dx) * .9) drag.mode = 'scroll';
-      else { drag.mode = 'drag'; Sleeping.set(body, false); card.classList.add('is-dragging'); startPhysics(); }
+      else { drag.mode = 'drag'; beginConstraint(); }
     }
     if (drag.mode === 'scroll') {
-      window.scrollBy(0, drag.pointerY - event.clientY);
-      drag.pointerY = event.clientY;
+      window.scrollBy(0, drag.lastPointerY - event.clientY);
+      drag.lastPointerY = event.clientY;
       return;
     }
     const rect = list.getBoundingClientRect();
-    const x = Math.max(card.offsetWidth / 2, Math.min(list.clientWidth - card.offsetWidth / 2, event.clientX - rect.left - drag.dx));
-    const y = Math.max(card.offsetHeight / 2, Math.min(stageHeight - card.offsetHeight / 2, event.clientY - rect.top - drag.dy));
     const elapsed = Math.max(8, event.timeStamp - drag.lastTime);
-    const vx = Math.max(-22, Math.min(22, (x - drag.lastX) / elapsed * STEP_MS));
-    const vy = Math.max(-22, Math.min(22, (y - drag.lastY) / elapsed * STEP_MS));
-    Body.setPosition(body, { x, y });
-    Body.setVelocity(body, { x: vx, y: vy });
-    Body.setAngularVelocity(body, Math.max(-.08, Math.min(.08, vx * .003)));
-    drag.lastX = x; drag.lastY = y; drag.lastTime = event.timeStamp;
-    paint(card, body); startPhysics();
+    const x = Math.max(0, Math.min(list.clientWidth, event.clientX - rect.left));
+    const y = Math.max(0, Math.min(stageHeight, event.clientY - rect.top));
+    drag.vx = Math.max(-22, Math.min(22, (x - drag.pointerX) / elapsed * STEP_MS));
+    drag.vy = Math.max(-22, Math.min(22, (y - drag.pointerY) / elapsed * STEP_MS));
+    drag.pointerX = x; drag.pointerY = y; drag.lastTime = event.timeStamp;
+    drag.lastPointerX = event.clientX; drag.lastPointerY = event.clientY;
+    if (drag.constraint) drag.constraint.pointA = { x, y };
+    if (reducedMotion.matches) {
+      Body.setPosition(body, { x: x + drag.offsetX, y: y + drag.offsetY });
+      paint(card, body);
+    }
+    startPhysics();
   });
-  const endDrag = () => {
-    if (!drag || drag.card !== card) return;
-    clearTimeout(drag.timer);
-    card.classList.remove('is-dragging'); drag = null; startPhysics();
-  };
+  const endDrag = () => { if (drag?.card === card) clearDrag({ fling: true }); };
   card.addEventListener('pointerup', endDrag);
   card.addEventListener('pointercancel', endDrag);
   card.addEventListener('lostpointercapture', endDrag);
@@ -220,7 +254,7 @@ function render(items) {
   badge.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
   const oldIds = new Set(bodies.keys());
   const addedIds = new Set(items.map(item => String(item.id)).filter(id => !oldIds.has(id)));
-  if (drag) { drag.card.classList.remove('is-dragging'); drag = null; }
+  clearDrag();
   list.replaceChildren();
   const currentIds = new Set(items.map(item => String(item.id)));
   for (const [id, body] of bodies) {
