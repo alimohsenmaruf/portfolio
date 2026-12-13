@@ -1,3 +1,3 @@
 ErrorDocument 404 /404.html
 RewriteEngine On
-RewriteRule ^(?:app\.js|package(?:-lock)?\.json|README\.md|\.env(?:\..*)?|prisma/|node_modules/|api/|data/|\.git/|work/|portfolio-improved-.*\.zip) - [F,L,NC]
+RewriteRule ^(?:app\.js|package(?:-lock)?\.json|README\.md|\.env(?:\..*)?|prisma/|node_modules/|data/|\.git/|work/|portfolio-improved-.*\.zip) - [F,L,NC]

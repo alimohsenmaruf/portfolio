@@ -8,8 +8,6 @@ const { PrismaClient, QuestionStatus } = require('@prisma/client');
 const app = express();
 const prisma = new PrismaClient();
 const root = __dirname;
-const passwordPattern = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)(\d{1,2})\.(\d{2})(am|pm)$/i;
-const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const labels = { delivered: QuestionStatus.DELIVERED, seen: QuestionStatus.SEEN, answered: QuestionStatus.ANSWERED, rejected: QuestionStatus.REJECTED };
 const cookieName = 'ask_admin';
 
@@ -22,25 +20,11 @@ app.get('/', (_req, res) => res.sendFile(path.join(root, 'index.html')));
 app.get('/404.html', (_req, res) => res.status(404).sendFile(path.join(root, '404.html')));
 
 function isValidAdminPassword(input) {
-  if (typeof input !== 'string') return false;
-  const match = input.trim().toLowerCase().match(passwordPattern);
-  if (!match) return false;
-  const [, weekday, hourText, minuteText, meridiem] = match;
-  const hour = Number(hourText);
-  const minute = Number(minuteText);
-  if (hour < 1 || hour > 12 || minute > 59) return false;
-  const localNow = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
-  const parts = Object.fromEntries(localNow.map((part) => [part.type, Number(part.value)]));
-  const hour24 = (hour % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0);
-  const now = Date.now();
-  // Dhaka is UTC+6. Adjacent local dates handle the weekday rollover at midnight.
-  for (const offset of [-1, 0, 1]) {
-    const utcCalendar = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + offset, 12));
-    if (weekdays[utcCalendar.getUTCDay()] !== weekday.toLowerCase()) continue;
-    const target = Date.UTC(parts.year, parts.month - 1, parts.day + offset, hour24, minute) - 6 * 60 * 60 * 1000;
-    if (Math.abs(now - target) <= 5 * 60 * 1000) return true;
-  }
-  return false;
+  const configured = process.env.ADMIN_PASSWORD;
+  if (typeof input !== 'string' || !configured) return false;
+  const supplied = Buffer.from(input, 'utf8');
+  const expected = Buffer.from(configured, 'utf8');
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
 }
 function signSession(expires) {
   const secret = process.env.ADMIN_SESSION_SECRET;
@@ -75,7 +59,8 @@ function publicQuestion(row) {
 app.get('/api/questions', async (req, res, next) => {
   try {
     if (req.query.admin === '1') {
-      if (!isValidAdminPassword(req.get('X-Admin-Password'))) return res.status(401).json({ error: 'That password is outside its five-minute window.' });
+      if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin access is not configured. Set ADMIN_PASSWORD in Plesk and restart the Node app.' });
+      if (!isValidAdminPassword(req.get('X-Admin-Password'))) return res.status(401).json({ error: 'Incorrect admin password. Check ADMIN_PASSWORD in Plesk.' });
       setAdminCookie(res);
       const questions = await prisma.question.findMany({ orderBy: { createdAt: 'desc' } });
       return res.json({ questions: questions.map(publicQuestion) });
@@ -96,7 +81,7 @@ app.post('/api/questions', async (req, res, next) => {
       return res.status(201).json({ ok: true, question: publicQuestion(created) });
     }
     if (action === 'status') {
-      if (!validSession(getCookie(req, cookieName))) return res.status(401).json({ error: 'Your admin session expired. Sign in again during the valid five-minute window.' });
+      if (!validSession(getCookie(req, cookieName))) return res.status(401).json({ error: 'Your admin session expired. Sign in again.' });
       const status = typeof req.body.status === 'string' ? labels[req.body.status.toLowerCase()] : undefined;
       if (!status) return res.status(422).json({ error: 'Unknown status.' });
       try {
@@ -114,7 +99,23 @@ app.post('/api/questions', async (req, res, next) => {
 app.use((req, res) => res.status(404).sendFile(path.join(root, '404.html')));
 app.use((error, _req, res, _next) => {
   console.error(error);
-  res.status(500).json({ error: 'The inbox is temporarily unavailable. Please try again.' });
+  if (!_req.path.startsWith('/api/')) {
+    return res.status(500).type('text').send('The portfolio page could not be loaded. Check that index.html, ask.html, admin.html, and assets/ are in the configured Plesk application root.');
+  }
+  const code = error && error.code;
+  if (!process.env.DATABASE_URL) {
+    return res.status(503).json({ error: 'The inbox database is not configured. Set DATABASE_URL in Plesk, then run npx prisma migrate deploy.' });
+  }
+  if (code === 'P1000' || code === 'P1010') {
+    return res.status(503).json({ error: 'MariaDB rejected the connection. Check the Plesk database username, password, and permissions.' });
+  }
+  if (code === 'P1001' || code === 'P1002' || code === 'P1017') {
+    return res.status(503).json({ error: 'The app cannot reach MariaDB. Check the database host and that MariaDB is running in Plesk.' });
+  }
+  if (code === 'P2021' || code === 'P2022') {
+    return res.status(503).json({ error: 'The inbox table is missing or outdated. Run npx prisma migrate deploy from the application root.' });
+  }
+  return res.status(503).json({ error: 'The inbox service is not ready. Check the Plesk Node.js error log for the underlying database error.' });
 });
 
 const port = Number(process.env.PORT) || 3000;

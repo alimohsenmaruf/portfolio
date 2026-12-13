@@ -1,7 +1,102 @@
 'use strict';
-const login=document.getElementById('login-form'),password=login.elements.password,msg=document.getElementById('login-message'),inbox=document.getElementById('admin-inbox'),cards=document.getElementById('admin-list'),count=document.getElementById('admin-count');let key='';
-const labels={delivered:'Delivered',seen:'Seen',answered:'Answered',rejected:'Rejected'};
-function dateLabel(value){return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value))}
-function render(items){count.textContent=`${items.length} ${items.length===1?'question':'questions'}`;cards.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='empty-state';p.textContent='No questions have arrived yet.';cards.append(p);return}for(const item of items){const article=document.createElement('article');article.className='question-card';const top=document.createElement('div');top.className='question-meta';const who=document.createElement('span');who.textContent=item.name||'Anonymous';const date=document.createElement('time');date.dateTime=item.createdAt;date.textContent=dateLabel(item.createdAt);top.append(who,date);const body=document.createElement('p');body.className='question-body';body.textContent=item.question;const controls=document.createElement('div');controls.className='admin-controls';const select=document.createElement('select');select.setAttribute('aria-label',`Status for question from ${who.textContent}`);for(const [value,label]of Object.entries(labels)){const option=document.createElement('option');option.value=value;option.textContent=label;option.selected=value===item.status;select.append(option)}const state=document.createElement('span');state.className=`status status-${item.status}`;state.textContent=labels[item.status]||'Delivered';select.addEventListener('change',async()=>{select.disabled=true;try{const r=await fetch('/api/questions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',id:item.id,status:select.value})});const data=await r.json();if(!r.ok)throw Error(data.error);state.className=`status status-${select.value}`;state.textContent=labels[select.value];await load()}catch(error){msg.textContent=error.message;select.value=item.status}finally{select.disabled=false}});controls.append(select,state);article.append(top,body,controls);cards.append(article)}}
-async function load(){const r=await fetch('/api/questions?admin=1',{headers:{'X-Admin-Password':key},credentials:'same-origin'});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not load inbox.');render(data.questions)}
-login.addEventListener('submit',async e=>{e.preventDefault();key=password.value.trim().toLowerCase();msg.textContent='Checking…';try{await load();msg.textContent='';inbox.hidden=false;inbox.scrollIntoView({behavior:'smooth',block:'start'})}catch(error){inbox.hidden=true;msg.textContent=error.message}});
+const login = document.getElementById('login-form');
+const password = login.elements.password;
+const message = document.getElementById('login-message');
+const inbox = document.getElementById('admin-inbox');
+const cards = document.getElementById('admin-list');
+const count = document.getElementById('admin-count');
+let key = '';
+const labels = { delivered: 'Delivered', seen: 'Seen', answered: 'Answered', rejected: 'Rejected' };
+
+async function readJson(response) {
+  const body = await response.text();
+  try { return JSON.parse(body); }
+  catch { throw new Error(`The server returned a non-JSON response (HTTP ${response.status}). Please check the Plesk API route.`); }
+}
+function dateLabel(value) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+function render(items) {
+  count.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
+  cards.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = 'No questions have arrived yet.';
+    cards.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const article = document.createElement('article');
+    article.className = 'question-card';
+    const meta = document.createElement('div');
+    meta.className = 'question-meta';
+    const who = document.createElement('span');
+    who.textContent = item.name || 'Anonymous';
+    const date = document.createElement('time');
+    date.dateTime = item.createdAt;
+    date.textContent = dateLabel(item.createdAt);
+    meta.append(who, date);
+    const body = document.createElement('p');
+    body.className = 'question-body';
+    body.textContent = item.question;
+    const controls = document.createElement('div');
+    controls.className = 'admin-controls';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', `Status for question from ${who.textContent}`);
+    for (const [value, label] of Object.entries(labels)) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      option.selected = value === item.status;
+      select.append(option);
+    }
+    const state = document.createElement('span');
+    state.className = `status status-${item.status}`;
+    state.textContent = labels[item.status] || 'Delivered';
+    select.addEventListener('change', async () => {
+      select.disabled = true;
+      try {
+        const response = await fetch('/api/questions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'status', id: item.id, status: select.value }),
+        });
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(data.error || 'Could not update status.');
+        state.className = `status status-${select.value}`;
+        state.textContent = labels[select.value];
+        await load();
+      } catch (error) {
+        message.textContent = error.message;
+        select.value = item.status;
+      } finally {
+        select.disabled = false;
+      }
+    });
+    controls.append(select, state);
+    article.append(meta, body, controls);
+    cards.append(article);
+  }
+}
+async function load() {
+  const response = await fetch('/api/questions?admin=1', {
+    headers: { 'X-Admin-Password': key },
+    credentials: 'same-origin',
+  });
+  const data = await readJson(response);
+  if (!response.ok) throw new Error(data.error || `Could not load inbox (HTTP ${response.status}).`);
+  render(data.questions);
+}
+login.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  key = password.value;
+  message.textContent = 'Checking…';
+  try {
+    await load();
+    message.textContent = '';
+    inbox.hidden = false;
+    inbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    inbox.hidden = true;
+    message.textContent = error.message;
+  }
+});
