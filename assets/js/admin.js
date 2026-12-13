@@ -3,6 +3,8 @@ const login = document.getElementById('login-form');
 const password = login.elements.password;
 const message = document.getElementById('login-message');
 const inbox = document.getElementById('admin-inbox');
+const loginCard = document.querySelector('.admin-login');
+const introCard = document.querySelector('.admin-shell .ask-head');
 const cards = document.getElementById('admin-list');
 const count = document.getElementById('admin-count');
 const exportMessage = document.getElementById('export-message');
@@ -52,9 +54,7 @@ function render(items) {
       option.selected = value === item.status;
       select.append(option);
     }
-    const state = document.createElement('span');
-    state.className = `status status-${item.status}`;
-    state.textContent = labels[item.status] || 'Delivered';
+    select.className = `status-${item.status}`;
     select.addEventListener('change', async () => {
       select.disabled = true;
       try {
@@ -65,17 +65,18 @@ function render(items) {
         });
         const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not update status.');
-        state.className = `status status-${select.value}`;
-        state.textContent = labels[select.value];
+        select.className = `status-${select.value}`;
+        exportMessage.textContent = '';
         await load();
       } catch (error) {
-        message.textContent = error.message;
+        exportMessage.textContent = error.message;
         select.value = item.status;
+        select.className = `status-${item.status}`;
       } finally {
         select.disabled = false;
       }
     });
-    controls.append(select, state);
+    controls.append(select);
     article.append(meta, body, controls);
     cards.append(article);
   }
@@ -131,6 +132,8 @@ login.addEventListener('submit', async (event) => {
     await load();
     message.textContent = '';
     inbox.hidden = false;
+    loginCard.hidden = true;
+    introCard.hidden = true;
     inbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     inbox.hidden = true;
