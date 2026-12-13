@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuestionStatus {
+  DELIVERED
+  SEEN
+  ANSWERED
+  REJECTED
+}
+
+model Question {
+  id        String         @id @default(cuid()) @db.VarChar(30)
+  name      String?        @db.VarChar(60)
+  question  String         @db.Text
+  status    QuestionStatus @default(DELIVERED)
+  createdAt DateTime       @default(now()) @db.DateTime(3)
+  updatedAt DateTime       @updatedAt @db.DateTime(3)
+
+  @@index([createdAt])
+}
