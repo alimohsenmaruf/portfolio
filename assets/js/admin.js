@@ -5,7 +5,9 @@ const message = document.getElementById('login-message');
 const inbox = document.getElementById('admin-inbox');
 const cards = document.getElementById('admin-list');
 const count = document.getElementById('admin-count');
+const exportMessage = document.getElementById('export-message');
 let key = '';
+let allItems = [];
 const labels = { delivered: 'Delivered', seen: 'Seen', answered: 'Answered', rejected: 'Rejected' };
 
 async function readJson(response) {
@@ -15,6 +17,7 @@ async function readJson(response) {
 }
 function dateLabel(value) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
 function render(items) {
+  allItems = items;
   count.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
   cards.replaceChildren();
   if (!items.length) {
@@ -86,6 +89,40 @@ async function load() {
   if (!response.ok) throw new Error(data.error || `Could not load inbox (HTTP ${response.status}).`);
   render(data.questions);
 }
+function jsonText() { return JSON.stringify(allItems, null, 2); }
+document.getElementById('export-json').addEventListener('click', () => {
+  const blob = new Blob([jsonText()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `questions-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  exportMessage.textContent = 'JSON file downloaded.';
+});
+document.getElementById('copy-json').addEventListener('click', async () => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(jsonText());
+    } else {
+      const temporary = document.createElement('textarea');
+      temporary.value = jsonText();
+      temporary.setAttribute('readonly', '');
+      temporary.style.position = 'fixed';
+      temporary.style.opacity = '0';
+      document.body.append(temporary);
+      temporary.select();
+      const copied = document.execCommand('copy');
+      temporary.remove();
+      if (!copied) throw new Error('Copy failed');
+    }
+    exportMessage.textContent = 'Questions copied as JSON.';
+  } catch {
+    exportMessage.textContent = 'Clipboard access is unavailable in this browser.';
+  }
+});
 login.addEventListener('submit', async (event) => {
   event.preventDefault();
   key = password.value;

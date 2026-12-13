@@ -1,1 +1,49 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1e5a3c"><meta name="robots" content="noindex,nofollow"><title>Inbox admin — Ali Mohsen Maruf</title><link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400" rel="stylesheet"><link rel="stylesheet" href="/assets/css/style.css?v=5"><link rel="stylesheet" href="/assets/css/ask.css?v=2"></head><body class="ask-page admin-page"><nav class="nav" aria-label="Main"><a class="mark" href="/">Ali Mohsen Maruf</a><a href="/">Home</a><a class="cta" href="/ask">Public inbox</a></nav><main class="ask-shell admin-shell"><header class="ask-head"><a class="back-link" href="/">↖ Back to portfolio</a><p class="eyebrow">PRIVATE INBOX</p><h1>Question<br><em>desk.</em></h1><p class="intro">Sign in to review questions and update their status.</p></header><section class="form-card admin-login"><form id="login-form"><label for="password">Admin password</label><input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"><p class="login-hint">Use the password set in your Plesk environment variables.</p><button class="submit-btn" type="submit">Open inbox <span>↗</span></button><p id="login-message" class="message" role="status" aria-live="polite"></p></form></section><section id="admin-inbox" class="questions admin-inbox" hidden><div class="section-title"><div><p class="eyebrow">ALL SUBMISSIONS</p><h2>Every question<span>.</span></h2></div><span id="admin-count" class="count-badge"></span></div><div id="admin-list" class="question-list"></div></section></main><footer class="ask-footer"><a href="/">Ali Mohsen Maruf</a><span>Admin inbox</span></footer><script src="/assets/js/admin.js?v=3" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1e5a3c">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Inbox admin — Ali Mohsen Maruf</title>
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/style.css?v=5">
+  <link rel="stylesheet" href="/assets/css/ask.css?v=3">
+</head>
+<body class="ask-page admin-page">
+  <nav class="nav" aria-label="Main"><a class="mark" href="/">Ali Mohsen Maruf</a><a href="/">Home</a><a class="cta" href="/ask">Public inbox</a></nav>
+  <main class="ask-shell admin-shell">
+    <header class="ask-head">
+      <a class="back-link" href="/">↖ Back to portfolio</a>
+      <p class="eyebrow">PRIVATE INBOX</p>
+      <h1>Question<br><em>desk.</em></h1>
+      <p class="intro">Review new questions and update their status.</p>
+    </header>
+    <section class="form-card admin-login" aria-label="Admin sign in">
+      <form id="login-form">
+        <label for="password">Admin password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
+        <button class="submit-btn" type="submit">Open inbox <span>↗</span></button>
+        <p id="login-message" class="message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section id="admin-inbox" class="questions admin-inbox" hidden>
+      <div class="section-title">
+        <div><p class="eyebrow">ALL SUBMISSIONS</p><h2>Every question<span>.</span></h2></div>
+        <div class="admin-tools">
+          <button id="export-json" type="button">Export JSON</button>
+          <button id="copy-json" type="button">Copy JSON</button>
+          <span id="admin-count" class="count-badge"></span>
+        </div>
+      </div>
+      <p id="export-message" class="message" role="status" aria-live="polite"></p>
+      <div id="admin-list" class="question-list"></div>
+    </section>
+  </main>
+  <footer class="ask-footer"><a href="/">Ali Mohsen Maruf</a><span>Admin inbox</span></footer>
+  <script src="/assets/js/admin.js?v=5" defer></script>
+</body>
+</html>

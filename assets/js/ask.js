@@ -13,8 +13,21 @@ async function readJson(response) {
   catch { throw new Error(`The server returned a non-JSON response (HTTP ${response.status}). Please try again later.`); }
 }
 function dateLabel(value) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)); }
+function dropIn(card, index) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !card.animate) return;
+  const drift = Math.round((Math.random() - 0.5) * 110);
+  const spin = Math.round((Math.random() - 0.5) * 22);
+  card.animate([
+    { transform: `translate3d(${drift}px,-105vh,0) rotate(${spin}deg)`, opacity: 0, offset: 0 },
+    { transform: `translate3d(${drift * .45}px,12px,0) rotate(${spin * .6}deg)`, opacity: 1, offset: .72 },
+    { transform: `translate3d(${drift * .2}px,-5px,0) rotate(${spin * .25}deg)`, offset: .84 },
+    { transform: 'translate3d(0,2px,0) rotate(0deg)', offset: .93 },
+    { transform: 'none', offset: 1 },
+  ], { duration: 900 + Math.random() * 520, delay: Math.min(index * 65, 450), easing: 'cubic-bezier(.2,.7,.25,1)' });
+}
 function render(items) {
   badge.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
+  const previousIds = new Set([...list.children].map((card) => card.dataset.questionId));
   list.replaceChildren();
   if (!items.length) {
     const empty = document.createElement('p');
@@ -26,6 +39,7 @@ function render(items) {
   for (const item of items) {
     const article = document.createElement('article');
     article.className = 'question-card';
+    article.dataset.questionId = item.id;
     const meta = document.createElement('div');
     meta.className = 'question-meta';
     const who = document.createElement('span');
@@ -42,6 +56,7 @@ function render(items) {
     status.textContent = labels[item.status] || 'Delivered';
     article.append(meta, body, status);
     list.append(article);
+    if (!previousIds.has(item.id)) dropIn(article, list.children.length - 1);
   }
 }
 async function load() {
