@@ -92,6 +92,16 @@ app.post('/api/questions', async (req, res, next) => {
         throw error;
       }
     }
+    if (action === 'delete') {
+      if (!validSession(getCookie(req, cookieName))) return res.status(401).json({ error: 'Your admin session expired. Sign in again.' });
+      try {
+        await prisma.question.delete({ where: { id: String(req.body.id || '') } });
+        return res.json({ ok: true });
+      } catch (error) {
+        if (error.code === 'P2025') return res.status(404).json({ error: 'Question not found.' });
+        throw error;
+      }
+    }
     return res.status(400).json({ error: 'Unknown action.' });
   } catch (error) { next(error); }
 });

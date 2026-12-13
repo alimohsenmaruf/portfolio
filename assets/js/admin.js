@@ -55,6 +55,11 @@ function render(items) {
       select.append(option);
     }
     select.className = `status-${item.status}`;
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'delete-question';
+    deleteButton.textContent = 'Delete';
+    deleteButton.setAttribute('aria-label', `Delete question from ${who.textContent}`);
     select.addEventListener('change', async () => {
       select.disabled = true;
       try {
@@ -76,7 +81,26 @@ function render(items) {
         select.disabled = false;
       }
     });
-    controls.append(select);
+    deleteButton.addEventListener('click', async () => {
+      if (!window.confirm('Delete this question permanently?')) return;
+      deleteButton.disabled = true;
+      exportMessage.textContent = '';
+      try {
+        const response = await fetch('/api/questions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id: item.id }),
+        });
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(data.error || 'Could not delete question.');
+        await load();
+        exportMessage.textContent = 'Question deleted.';
+      } catch (error) {
+        exportMessage.textContent = error.message;
+        deleteButton.disabled = false;
+      }
+    });
+    controls.append(select, deleteButton);
     article.append(meta, body, controls);
     cards.append(article);
   }

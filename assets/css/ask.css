@@ -1,7 +1,7 @@
 /* Compact mobile-first bento layout for the inbox pages. */
 [hidden]{display:none!important}
-.ask-page{min-height:100svh;background:var(--silt);overflow-x:hidden}
-.ask-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;max-width:1240px;margin:0 auto;padding:82px 14px 42px}
+.ask-page{display:flex;flex-direction:column;min-height:100svh;background:var(--silt);overflow-x:hidden}
+.ask-shell{display:grid;flex:1 0 auto;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;max-width:1240px;margin:0 auto;padding:82px 14px 42px}
 .ask-head{min-width:0;padding:23px 21px 25px;border-radius:20px;background:var(--gd);color:#fff}
 .back-link{display:inline-flex;align-items:center;gap:8px;margin:0 0 22px;color:#ffffffb8;font:600 12px/1.2 var(--d)}
 .back-link:hover{color:var(--gold)}
@@ -42,7 +42,7 @@
 .status::before{width:7px;height:7px;border-radius:50%;background:currentColor;content:""}
 .status-seen{color:#a06b00}.status-answered{color:#24725a}.status-rejected{color:#a24d3e}.status-delivered{color:#526b5d}
 .empty-state{grid-column:1/-1;padding:21px 17px;border:1px dashed #10231b38;border-radius:16px;color:var(--mut);font:italic 500 18px/1.35 var(--s)}
-.ask-footer{display:flex;flex-direction:column;gap:7px;padding:16px 18px;border-top:1px solid #10231b21;color:var(--mut);font:500 11px/1.4 var(--d)}
+.ask-footer{display:flex;flex-direction:column;gap:7px;margin-top:auto;padding:16px 18px;border-top:1px solid #10231b21;color:var(--mut);font:500 11px/1.4 var(--d)}
 .ask-footer a{font-weight:700;color:var(--ink)}
 .admin-shell{max-width:1240px}
 .admin-login{display:flex;align-items:center}
@@ -53,12 +53,15 @@
 .admin-tools button{min-height:38px;padding:8px 12px;border:1px solid #10231b2d;border-radius:99px;background:#fff;color:var(--ink);font:600 11px var(--d);cursor:pointer}
 .admin-tools button:hover{background:var(--ink);color:#fff}
 .admin-tools .count-badge{background:transparent}
-.admin-controls{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px}
-.admin-controls select{width:auto;min-width:138px;max-width:100%;min-height:40px;padding:7px 32px 7px 13px;border:1px solid #10231b25;border-radius:99px;background:#fff;color:var(--ink);font:600 12px var(--d);cursor:pointer}
+.admin-controls{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.admin-controls select{box-sizing:border-box;width:170px;min-width:0;max-width:100%;min-height:40px;flex:0 1 170px;appearance:none;-webkit-appearance:none;padding:7px 32px 7px 13px;border:1px solid #10231b25;border-radius:99px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2310231b' stroke-width='1.7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:10px;color:var(--ink);font:600 12px var(--d);cursor:pointer;overflow:hidden;text-overflow:ellipsis}
 .admin-controls select.status-delivered{border-color:#526b5d55;color:#526b5d;background-color:#eef2ee}
 .admin-controls select.status-seen{border-color:#a06b0055;color:#8b5d00;background-color:#fff7df}
 .admin-controls select.status-answered{border-color:#24725a55;color:#24725a;background-color:#eaf4ef}
 .admin-controls select.status-rejected{border-color:#a24d3e55;color:#a24d3e;background-color:#faeeeb}
+.delete-question{min-height:40px;padding:7px 14px;border:1px solid #a24d3e45;border-radius:99px;background:#fff;color:#9a4638;font:600 12px var(--d);cursor:pointer}
+.delete-question:hover{background:#a24d3e;color:#fff}
+.delete-question:disabled{opacity:.55;cursor:wait}
 .ask-invite{margin:-7px 0 21px;color:#ffffffbd;font:500 14px var(--d)}
 .ask-invite a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
 
