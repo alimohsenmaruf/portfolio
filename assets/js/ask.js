@@ -33,6 +33,9 @@ function clampPan() {
 function applyView() {
   clampPan();
   board.style.transform = `translate3d(${panX.toFixed(2)}px,${panY.toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
+  viewport.style.setProperty('--dot-size', `${16 * scale}px`);
+  viewport.style.setProperty('--dots-x', `${panX.toFixed(2)}px`);
+  viewport.style.setProperty('--dots-y', `${panY.toFixed(2)}px`);
   zoomLabel.textContent = `${Math.round(scale * 100)}%`;
 }
 function zoomAt(nextScale, cx = viewport.clientWidth / 2, cy = viewport.clientHeight / 2) {
@@ -138,7 +141,7 @@ function render(items) {
 }
 function point(event) {
   const rect = viewport.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  return { x: event.clientX - rect.left - viewport.clientLeft, y: event.clientY - rect.top - viewport.clientTop };
 }
 function startPinch() {
   if (gesture?.type === 'card') gesture.card.classList.remove('is-dragging');
