@@ -208,9 +208,19 @@ document.getElementById('zoom-reset').addEventListener('click', () => {
   scale = 1; panX = 0; panY = 0; applyView();
 });
 viewport.addEventListener('wheel', event => {
-  if (!event.ctrlKey && !event.metaKey) return;
-  event.preventDefault();
-  const p = point(event); zoomAt(scale * (event.deltaY < 0 ? 1.08 : 1 / 1.08), p.x, p.y);
+  if (event.target.closest?.('.board-tools')) return;
+  const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+  const dx = event.deltaX * multiplier, dy = event.deltaY * multiplier;
+  if (event.ctrlKey || event.metaKey || Math.abs(dy) >= Math.abs(dx)) {
+    if (!dy) return;
+    event.preventDefault();
+    const p = point(event);
+    const factor = Math.max(.75, Math.min(1.35, Math.exp(-dy * .0014)));
+    zoomAt(scale * factor, p.x, p.y);
+  } else {
+    event.preventDefault();
+    panX -= dx; applyView();
+  }
 }, { passive: false });
 function resetGesture() {
   if (gesture?.type === 'card') gesture.card.classList.remove('is-dragging');
