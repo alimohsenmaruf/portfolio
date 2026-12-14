@@ -3,18 +3,16 @@ const form = document.getElementById('ask-form');
 const question = document.getElementById('question');
 const count = document.getElementById('count');
 const message = document.getElementById('form-message');
-const list = document.getElementById('question-list');
+const board = document.getElementById('question-list');
+const viewport = document.getElementById('board-viewport');
 const badge = document.getElementById('question-count');
+const zoomLabel = document.getElementById('zoom-level');
 const labels = { delivered: 'Delivered', seen: 'Seen', answered: 'Answered', rejected: 'Rejected' };
-const { Engine, Bodies, Body, Composite, Constraint, Sleeping } = Matter;
-const engine = Engine.create({ enableSleeping: true });
-engine.gravity.y = 1;
-engine.gravity.scale = .001;
-const bodies = new Map();
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const STEP_MS = 1000 / 60;
-let frame = 0, previousFrame = 0, accumulator = 0, drag = null;
-let stageHeight = 440, stageWidth = 0, walls = [];
+const positions = new Map();
+const pointers = new Map();
+let boardWidth = 0, boardHeight = 0;
+let scale = 1, panX = 0, panY = 0, gesture = null;
+const minScale = .55, maxScale = 2.5;
 
 async function readJson(response) {
   const body = await response.text();
@@ -25,289 +23,199 @@ function dateLabel(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'Recently' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
-function cardList() { return [...list.querySelectorAll('.question-card')]; }
-function paint(card, body) {
-  const { x, y } = body.position;
-  if (Math.abs(x - card._paintX) < .015 && Math.abs(y - card._paintY) < .015 && Math.abs(body.angle - card._paintAngle) < .0001) return;
-  card.style.transform = `translate3d(${x.toFixed(3)}px,${y.toFixed(3)}px,0) translate(-50%,-50%) rotate(${body.angle.toFixed(5)}rad)`;
-  card._paintX = x; card._paintY = y; card._paintAngle = body.angle;
+function cardList() { return [...board.querySelectorAll('.question-card')]; }
+function clampPan() {
+  const vw = viewport.clientWidth, vh = viewport.clientHeight;
+  const contentW = boardWidth * scale, contentH = boardHeight * scale;
+  panX = contentW <= vw ? (vw - contentW) / 2 : Math.max(vw - contentW, Math.min(0, panX));
+  panY = contentH <= vh ? (vh - contentH) / 2 : Math.max(vh - contentH, Math.min(0, panY));
 }
-function startPhysics() {
-  if (!frame && !reducedMotion.matches && !document.hidden) {
-    previousFrame = 0; accumulator = 0; frame = requestAnimationFrame(step);
+function applyView() {
+  clampPan();
+  board.style.transform = `translate3d(${panX.toFixed(2)}px,${panY.toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
+  zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+}
+function zoomAt(nextScale, cx = viewport.clientWidth / 2, cy = viewport.clientHeight / 2) {
+  const next = Math.max(minScale, Math.min(maxScale, nextScale));
+  const boardX = (cx - panX) / scale, boardY = (cy - panY) / scale;
+  scale = next;
+  panX = cx - boardX * scale; panY = cy - boardY * scale;
+  applyView();
+}
+function overlaps(x, y, w, h, card, gap) {
+  const p = positions.get(card.dataset.questionId);
+  return p && x < p.x + card.offsetWidth + gap && x + w + gap > p.x && y < p.y + card.offsetHeight + gap && y + h + gap > p.y;
+}
+function findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap) {
+  for (let row = 0; row < cards.length + 10; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x = gap + col * slotWidth, y = gap + row * rowHeight;
+      if (!cards.some(other => other !== card && overlaps(x, y, card.offsetWidth, card.offsetHeight, other, gap * .55))) return { x, y };
+    }
   }
+  return { x: gap, y: gap + (cards.length + 1) * rowHeight };
 }
-function stopPhysics() {
-  if (frame) cancelAnimationFrame(frame);
-  frame = 0; previousFrame = 0; accumulator = 0;
-}
-function containBody(body) {
-  const bounds = body.bounds;
-  let dx = 0, dy = 0;
-  if (bounds.min.x < 1) dx = 1 - bounds.min.x;
-  else if (bounds.max.x > stageWidth - 1) dx = stageWidth - 1 - bounds.max.x;
-  if (bounds.min.y < 1) dy = 1 - bounds.min.y;
-  else if (bounds.max.y > stageHeight - 1) dy = stageHeight - 1 - bounds.max.y;
-  if (!dx && !dy) return;
-  Body.translate(body, { x: dx, y: dy });
-  const vx = body.velocity.x, vy = body.velocity.y;
-  if ((dx > 0 && vx < 0) || (dx < 0 && vx > 0)) Body.setVelocity(body, { x: 0, y: vy });
-  if ((dy > 0 && vy < 0) || (dy < 0 && vy > 0)) Body.setVelocity(body, { x: body.velocity.x, y: 0 });
-}
-function step(time) {
+function arrangeBoard({ reflow = false } = {}) {
   const cards = cardList();
-  if (!cards.length || document.hidden || reducedMotion.matches) { stopPhysics(); return; }
-  if (!previousFrame) previousFrame = time;
-  accumulator += Math.min(time - previousFrame, 50);
-  previousFrame = time;
-  let steps = 0;
-  while (accumulator >= STEP_MS && steps < 3) {
-    Engine.update(engine, STEP_MS);
-    for (const body of bodies.values()) if (!body.isSleeping) containBody(body);
-    accumulator -= STEP_MS;
-    steps++;
+  const width = Math.max(1, viewport.clientWidth);
+  if (!cards.length) {
+    boardWidth = width; boardHeight = viewport.clientHeight;
+    board.style.width = `${boardWidth}px`; board.style.height = `${boardHeight}px`;
+    applyView(); return;
   }
-  let moving = Boolean(drag);
-  for (const card of cards) {
-    const body = bodies.get(card.dataset.questionId);
-    if (!body) continue;
-    paint(card, body);
-    if (!body.isSleeping) moving = true;
-  }
-  if (moving) frame = requestAnimationFrame(step);
-  else stopPhysics();
-}
-function updateWalls(width) {
-  for (const wall of walls) Composite.remove(engine.world, wall);
-  const wallHeight = stageHeight + 600;
-  walls = [
-    Bodies.rectangle(-24, stageHeight / 2, 48, wallHeight, { isStatic: true, friction: .5, restitution: .2 }),
-    Bodies.rectangle(width + 24, stageHeight / 2, 48, wallHeight, { isStatic: true, friction: .5, restitution: .2 }),
-    Bodies.rectangle(width / 2, stageHeight + 24, width + 240, 48, { isStatic: true, friction: .6, restitution: .16 }),
-  ];
-  Composite.add(engine.world, walls);
-}
-function makeBody(card, x, y) {
-  const radius = Math.min(16, Math.max(9, card.offsetWidth * .055));
-  return Bodies.rectangle(x, y, card.offsetWidth, card.offsetHeight, {
-    chamfer: { radius },
-    density: .001,
-    friction: .55,
-    frictionStatic: .85,
-    frictionAir: .018,
-    restitution: .28,
-    sleepThreshold: 50,
-  });
-}
-function beginConstraint() {
-  if (!drag || drag.constraint) return;
-  const { body, card, pointerX, pointerY } = drag;
-  const dx = pointerX - body.position.x, dy = pointerY - body.position.y;
-  const cos = Math.cos(body.angle), sin = Math.sin(body.angle);
-  const pointB = { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
-  Sleeping.set(body, false);
-  drag.constraint = Constraint.create({
-    bodyB: body,
-    pointA: { x: pointerX, y: pointerY },
-    pointB,
-    length: 0,
-    stiffness: .28,
-    damping: .16,
-  });
-  Composite.add(engine.world, drag.constraint);
-  card.classList.add('is-dragging');
-  startPhysics();
-}
-function clearDrag({ fling = false } = {}) {
-  if (!drag) return;
-  const current = drag;
-  clearTimeout(current.timer);
-  if (current.constraint) Composite.remove(engine.world, current.constraint);
-  current.card.classList.remove('is-dragging');
-  drag = null;
-  if (fling && current.constraint) {
-    const vx = Math.max(-20, Math.min(20, current.body.velocity.x + current.vx * .2));
-    const vy = Math.max(-20, Math.min(20, current.body.velocity.y + current.vy * .2));
-    Body.setVelocity(current.body, { x: vx, y: vy });
-    Body.setAngularVelocity(current.body, Math.max(-.08, Math.min(.08, current.vx * .002)));
-  }
-  startPhysics();
-}
-function layoutJar({ rebuild = false, addedIds = new Set() } = {}) {
-  const cards = cardList();
-  if (!cards.length) { list.style.height = ''; stopPhysics(); return; }
-  const width = Math.max(1, list.clientWidth);
-  const widthChanged = stageWidth > 0 && Math.abs(width - stageWidth) > 1;
-  rebuild = rebuild || widthChanged;
-  const oldHeight = stageHeight;
-  const oldWidth = stageWidth;
-  stageWidth = width;
-  // Fit two smaller cards on most phones; use wider cards as room becomes available.
+  const widthChanged = boardWidth > 0 && Math.abs(width - boardWidth) > 1;
+  reflow = reflow || widthChanged;
+  boardWidth = width;
+  const gap = width < 520 ? 11 : 16;
   const minCardWidth = width < 520 ? 124 : 205;
-  const gap = 12;
-  const cols = Math.max(1, Math.min(5, Math.floor((width - 18 + gap) / (minCardWidth + gap))));
-  const cardWidth = Math.max(1, Math.floor((width - 18 - (cols - 1) * gap) / cols));
+  const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
+  const slotWidth = width / cols;
+  const cardWidth = Math.max(1, Math.floor(slotWidth - gap * 1.35));
   cards.forEach(card => { card.style.width = `${cardWidth}px`; });
   const maxCardHeight = Math.max(...cards.map(card => card.offsetHeight));
-  const rows = Math.ceil(cards.length / cols);
-  const layer = maxCardHeight + 22;
-  stageHeight = Math.max(440, 140 + rows * layer + maxCardHeight * .5);
-  list.style.height = `${stageHeight}px`;
-  if (rebuild) {
-    clearDrag();
-    for (const body of bodies.values()) Composite.remove(engine.world, body);
-    bodies.clear();
-  } else if (stageHeight > oldHeight && oldHeight > 0) {
-    // Keep the settled pile resting on the deeper floor when a new layer is added.
-    const shift = stageHeight - oldHeight;
-    for (const body of bodies.values()) Body.setPosition(body, { x: body.position.x, y: body.position.y + shift });
-  }
-  updateWalls(width);
-  if (oldWidth === 0 || rebuild) {
+  const rowHeight = maxCardHeight + gap * 1.5;
+  if (reflow) positions.clear();
+  if (reflow) {
     cards.forEach((card, index) => {
-      const col = index % cols, row = Math.floor(index / cols);
-      const slot = width / cols;
-      const x = col * slot + slot / 2 + (Math.random() - .5) * Math.min(6, slot * .025);
-      const y = card.offsetHeight / 2 + 20 + row * layer;
-      const body = makeBody(card, x, y);
-      bodies.set(card.dataset.questionId, body);
-      Composite.add(engine.world, body);
-      paint(card, body);
+      const row = Math.floor(index / cols), col = index % cols;
+      positions.set(card.dataset.questionId, { x: gap + col * slotWidth, y: gap + row * rowHeight });
     });
   } else {
-    const tops = Array(cols).fill(null);
     for (const card of cards) {
-      const id = card.dataset.questionId;
-      const body = bodies.get(id);
-      if (!body || addedIds.has(id)) continue;
-      const col = Math.max(0, Math.min(cols - 1, Math.floor(body.position.x / (width / cols))));
-      const top = body.position.y - card.offsetHeight / 2;
-      tops[col] = tops[col] === null ? top : Math.min(tops[col], top);
-    }
-    for (let index = 0; index < cards.length; index++) {
-      const card = cards[index], id = card.dataset.questionId;
-      if (bodies.has(id)) { paint(card, bodies.get(id)); continue; }
-      let col = 0, bestTop = -Infinity;
-      for (let candidate = 0; candidate < cols; candidate++) {
-        const top = tops[candidate] === null ? stageHeight : tops[candidate];
-        if (top > bestTop) { bestTop = top; col = candidate; }
+      if (!positions.has(card.dataset.questionId)) {
+        positions.set(card.dataset.questionId, findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap));
       }
-      const slot = width / cols;
-      const x = col * slot + slot / 2 + (Math.random() - .5) * Math.min(6, slot * .025);
-      const cardTop = tops[col] === null ? stageHeight - card.offsetHeight - 24 : tops[col] - card.offsetHeight - 20;
-      const body = makeBody(card, x, Math.max(card.offsetHeight / 2 + 8, cardTop + card.offsetHeight / 2));
-      bodies.set(id, body);
-      Composite.add(engine.world, body);
-      tops[col] = body.position.y - card.offsetHeight / 2;
-      paint(card, body);
     }
   }
-  startPhysics();
+  let lowest = 0;
+  for (const card of cards) {
+    const p = positions.get(card.dataset.questionId);
+    card.style.left = `${p.x}px`; card.style.top = `${p.y}px`;
+    lowest = Math.max(lowest, p.y + card.offsetHeight);
+  }
+  const rows = Math.ceil(cards.length / cols);
+  boardHeight = Math.max(viewport.clientHeight, lowest + gap, rows * rowHeight + gap * 2);
+  board.style.width = `${boardWidth}px`; board.style.height = `${boardHeight}px`;
+  applyView();
 }
-function makeDraggable(card, body) {
+function bindCard(card) {
   card.tabIndex = 0;
-  card.setAttribute('role', 'group');
   card.setAttribute('aria-label', 'Question card. Drag to move. Use arrow keys to move it.');
-  card.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || drag) return;
-    event.preventDefault(); card.setPointerCapture(event.pointerId);
-    const rect = list.getBoundingClientRect();
-    const touch = event.pointerType === 'touch';
-    const pointerX = event.clientX - rect.left, pointerY = event.clientY - rect.top;
-    drag = { body, card, mode: touch ? 'pending' : 'drag', pointerX, pointerY, offsetX: body.position.x - pointerX, offsetY: body.position.y - pointerY, lastPointerX: event.clientX, lastPointerY: event.clientY, lastTime: event.timeStamp, vx: 0, vy: 0 };
-    if (touch) drag.timer = setTimeout(() => {
-      if (drag?.card === card && drag.mode === 'pending') { drag.mode = 'drag'; beginConstraint(); }
-    }, 220);
-    else beginConstraint();
-  });
-  card.addEventListener('pointermove', event => {
-    if (!drag || drag.card !== card) return;
-    if (drag.mode === 'pending') {
-      const dx = event.clientX - drag.lastPointerX;
-      const dy = event.clientY - drag.lastPointerY;
-      if (Math.hypot(dx, dy) < 8) { drag.lastPointerX = event.clientX; drag.lastPointerY = event.clientY; return; }
-      clearTimeout(drag.timer);
-      if (Math.abs(dy) > Math.abs(dx) * .9) drag.mode = 'scroll';
-      else { drag.mode = 'drag'; beginConstraint(); }
-    }
-    if (drag.mode === 'scroll') {
-      window.scrollBy(0, drag.lastPointerY - event.clientY);
-      drag.lastPointerY = event.clientY;
-      return;
-    }
-    const rect = list.getBoundingClientRect();
-    const elapsed = Math.max(8, event.timeStamp - drag.lastTime);
-    const x = Math.max(0, Math.min(list.clientWidth, event.clientX - rect.left));
-    const y = Math.max(0, Math.min(stageHeight, event.clientY - rect.top));
-    drag.vx = Math.max(-22, Math.min(22, (x - drag.pointerX) / elapsed * STEP_MS));
-    drag.vy = Math.max(-22, Math.min(22, (y - drag.pointerY) / elapsed * STEP_MS));
-    drag.pointerX = x; drag.pointerY = y; drag.lastTime = event.timeStamp;
-    drag.lastPointerX = event.clientX; drag.lastPointerY = event.clientY;
-    if (drag.constraint) drag.constraint.pointA = { x, y };
-    if (reducedMotion.matches) {
-      Body.setPosition(body, { x: x + drag.offsetX, y: y + drag.offsetY });
-      containBody(body);
-      paint(card, body);
-    }
-    startPhysics();
-  });
-  const endDrag = () => { if (drag?.card === card) clearDrag({ fling: true }); };
-  card.addEventListener('pointerup', endDrag);
-  card.addEventListener('pointercancel', endDrag);
-  card.addEventListener('lostpointercapture', endDrag);
   card.addEventListener('keydown', event => {
-    const moves = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
+    const moves = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, -18], ArrowDown: [0, 18] };
     if (!moves[event.key]) return;
-    event.preventDefault(); const [dx, dy] = moves[event.key];
-    const x = Math.max(card.offsetWidth / 2, Math.min(list.clientWidth - card.offsetWidth / 2, body.position.x + dx));
-    const y = Math.max(card.offsetHeight / 2, Math.min(stageHeight - card.offsetHeight / 2, body.position.y + dy));
-    Sleeping.set(body, false); Body.setPosition(body, { x, y });
-    containBody(body); Body.setVelocity(body, { x: dx / 5, y: dy / 5 }); startPhysics();
+    event.preventDefault();
+    const p = positions.get(card.dataset.questionId), [dx, dy] = moves[event.key];
+    p.x = Math.max(0, Math.min(boardWidth - card.offsetWidth, p.x + dx));
+    p.y = Math.max(0, Math.min(boardHeight - card.offsetHeight, p.y + dy));
+    card.style.left = `${p.x}px`; card.style.top = `${p.y}px`;
   });
 }
 function render(items) {
   badge.textContent = `${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
-  const oldIds = new Set(bodies.keys());
-  const addedIds = new Set(items.map(item => String(item.id)).filter(id => !oldIds.has(id)));
-  clearDrag();
-  list.replaceChildren();
-  const currentIds = new Set(items.map(item => String(item.id)));
-  for (const [id, body] of bodies) {
-    if (!currentIds.has(id)) { Composite.remove(engine.world, body); bodies.delete(id); }
-  }
+  const ids = new Set(items.map(item => String(item.id)));
+  for (const id of positions.keys()) if (!ids.has(id)) positions.delete(id);
+  board.replaceChildren();
   if (!items.length) {
-    stopPhysics(); list.style.height = '';
-    const empty = document.createElement('p'); empty.className = 'empty-state';
-    empty.textContent = 'No questions yet. You could be the first to ask.'; list.append(empty); return;
+    const empty = document.createElement('p');
+    empty.className = 'empty-state'; empty.textContent = 'No questions yet. You could be the first to ask.';
+    board.append(empty); arrangeBoard(); return;
   }
   for (const item of items) {
-    const id = String(item.id);
-    const article = document.createElement('article'); article.className = 'question-card'; article.dataset.questionId = id;
+    const card = document.createElement('article');
+    card.className = 'question-card'; card.dataset.questionId = String(item.id);
     const meta = document.createElement('div'); meta.className = 'question-meta';
     const who = document.createElement('span'); who.textContent = item.name || 'Anonymous';
     const date = document.createElement('time'); date.dateTime = item.createdAt; date.textContent = dateLabel(item.createdAt);
     meta.append(who, date);
-    const text = document.createElement('p'); text.className = 'question-body'; text.textContent = item.question;
+    const body = document.createElement('p'); body.className = 'question-body'; body.textContent = item.question;
     const status = document.createElement('span'); status.className = `status status-${item.status}`; status.textContent = labels[item.status] || 'Delivered';
-    article.append(meta, text, status); list.append(article);
-    const body = bodies.get(id);
-    if (body) paint(article, body);
-    // Bind after layout creates or reuses the body; initialized below.
-    article._questionItem = item;
+    card.append(meta, body, status); board.append(card); bindCard(card);
   }
-  requestAnimationFrame(() => {
-    layoutJar({ addedIds });
-    for (const card of cardList()) {
-      const body = bodies.get(card.dataset.questionId);
-      if (body && !card._dragReady) { makeDraggable(card, body); card._dragReady = true; }
-    }
-  });
+  requestAnimationFrame(() => arrangeBoard({ reflow: boardWidth > 0 && Math.abs(viewport.clientWidth - boardWidth) > 1 }));
 }
-async function load() {
-  const response = await fetch('/api/questions'); const data = await readJson(response);
-  if (!response.ok) throw new Error(data.error || `Could not load questions (HTTP ${response.status}).`);
-  render(Array.isArray(data.questions) ? data.questions : []);
+function point(event) {
+  const rect = viewport.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
+function startPinch() {
+  if (gesture?.type === 'card') gesture.card.classList.remove('is-dragging');
+  if (gesture?.type === 'pan') viewport.classList.remove('is-panning');
+  const ids = [...pointers.keys()].slice(-2);
+  const [a, b] = ids.map(id => pointers.get(id));
+  const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+  gesture = { type: 'pinch', ids, distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, scale, anchorX: (midX - panX) / scale, anchorY: (midY - panY) / scale };
+}
+viewport.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  event.preventDefault(); viewport.setPointerCapture(event.pointerId);
+  const p = point(event); pointers.set(event.pointerId, { ...p, type: event.pointerType });
+  if (pointers.size >= 2 && [...pointers.values()].filter(pointer => pointer.type === 'touch').length >= 2) {
+    startPinch(); return;
+  }
+  const card = event.target.closest?.('.question-card');
+  if (card) {
+    const boardPoint = { x: (p.x - panX) / scale, y: (p.y - panY) / scale };
+    const pos = positions.get(card.dataset.questionId);
+    gesture = { type: 'card', id: event.pointerId, card, offsetX: boardPoint.x - pos.x, offsetY: boardPoint.y - pos.y };
+    card.classList.add('is-dragging');
+  } else {
+    gesture = { type: 'pan', id: event.pointerId, lastX: p.x, lastY: p.y };
+    viewport.classList.add('is-panning');
+  }
+});
+viewport.addEventListener('pointermove', event => {
+  if (!pointers.has(event.pointerId)) return;
+  const p = point(event); pointers.set(event.pointerId, { ...p, type: event.pointerType });
+  if (pointers.size >= 2 && [...pointers.values()].filter(pointer => pointer.type === 'touch').length >= 2) {
+    if (gesture?.type !== 'pinch') startPinch();
+    const [a, b] = gesture.ids.map(id => pointers.get(id));
+    if (!a || !b) return;
+    const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+    scale = Math.max(minScale, Math.min(maxScale, gesture.scale * (Math.hypot(a.x - b.x, a.y - b.y) / gesture.distance)));
+    panX = midX - gesture.anchorX * scale; panY = midY - gesture.anchorY * scale;
+    applyView(); return;
+  }
+  if (!gesture || gesture.id !== event.pointerId) return;
+  if (gesture.type === 'pan') {
+    panX += p.x - gesture.lastX; panY += p.y - gesture.lastY;
+    gesture.lastX = p.x; gesture.lastY = p.y; applyView();
+  } else if (gesture.type === 'card') {
+    const x = (p.x - panX) / scale - gesture.offsetX;
+    const y = (p.y - panY) / scale - gesture.offsetY;
+    const pos = positions.get(gesture.card.dataset.questionId);
+    pos.x = Math.max(0, Math.min(boardWidth - gesture.card.offsetWidth, x));
+    pos.y = Math.max(0, Math.min(boardHeight - gesture.card.offsetHeight, y));
+    gesture.card.style.left = `${pos.x}px`; gesture.card.style.top = `${pos.y}px`;
+  }
+});
+function endPointer(event) {
+  pointers.delete(event.pointerId);
+  if (gesture?.type === 'card' && gesture.id === event.pointerId) gesture.card.classList.remove('is-dragging');
+  if (gesture?.type === 'pan' && gesture.id === event.pointerId) viewport.classList.remove('is-panning');
+  if (gesture?.type === 'pinch' && pointers.size < 2) gesture = null;
+  else if (gesture?.id === event.pointerId) gesture = null;
+}
+viewport.addEventListener('pointerup', endPointer);
+viewport.addEventListener('pointercancel', endPointer);
+for (const [id, factor] of [['zoom-in', 1.2], ['zoom-out', 1 / 1.2]]) {
+  document.getElementById(id).addEventListener('click', () => zoomAt(scale * factor));
+}
+document.getElementById('zoom-reset').addEventListener('click', () => {
+  scale = 1; panX = 0; panY = 0; applyView();
+});
+viewport.addEventListener('wheel', event => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  const p = point(event); zoomAt(scale * (event.deltaY < 0 ? 1.08 : 1 / 1.08), p.x, p.y);
+}, { passive: false });
+function resetGesture() {
+  if (gesture?.type === 'card') gesture.card.classList.remove('is-dragging');
+  if (gesture?.type === 'pan') viewport.classList.remove('is-panning');
+  pointers.clear(); gesture = null;
+}
+window.addEventListener('resize', () => { resetGesture(); arrangeBoard({ reflow: true }); }, { passive: true });
+document.fonts?.addEventListener('loadingdone', () => { resetGesture(); arrangeBoard({ reflow: true }); });
 question.addEventListener('input', () => { count.textContent = `${question.value.length} / 1200`; });
 form.addEventListener('submit', async event => {
   event.preventDefault(); const button = form.querySelector('button'); button.disabled = true; message.textContent = 'Sending…';
@@ -318,11 +226,13 @@ form.addEventListener('submit', async event => {
   } catch (error) { message.textContent = error.message; }
   finally { button.disabled = false; }
 });
-window.addEventListener('resize', () => layoutJar({ rebuild: true }), { passive: true });
-document.fonts?.addEventListener('loadingdone', () => layoutJar({ rebuild: true }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopPhysics(); else startPhysics(); });
-reducedMotion.addEventListener?.('change', () => { if (reducedMotion.matches) stopPhysics(); else startPhysics(); });
+async function load() {
+  const response = await fetch('/api/questions'); const data = await readJson(response);
+  if (!response.ok) throw new Error(data.error || `Could not load questions (HTTP ${response.status}).`);
+  render(Array.isArray(data.questions) ? data.questions : []);
+}
 load().catch(error => {
-  badge.textContent = 'Unavailable'; list.style.height = '';
-  const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = error.message; list.replaceChildren(empty);
+  badge.textContent = 'Unavailable';
+  const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = error.message;
+  board.replaceChildren(empty); arrangeBoard();
 });
