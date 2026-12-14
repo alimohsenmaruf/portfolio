@@ -47,13 +47,14 @@ function overlaps(x, y, w, h, card, gap) {
   return p && x < p.x + card.offsetWidth + gap && x + w + gap > p.x && y < p.y + card.offsetHeight + gap && y + h + gap > p.y;
 }
 function findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap) {
+  const topInset = 64;
   for (let row = 0; row < cards.length + 10; row++) {
     for (let col = 0; col < cols; col++) {
-      const x = gap + col * slotWidth, y = gap + row * rowHeight;
+      const x = gap + col * slotWidth, y = topInset + row * rowHeight;
       if (!cards.some(other => other !== card && overlaps(x, y, card.offsetWidth, card.offsetHeight, other, gap * .55))) return { x, y };
     }
   }
-  return { x: gap, y: gap + (cards.length + 1) * rowHeight };
+  return { x: gap, y: topInset + (cards.length + 1) * rowHeight };
 }
 function arrangeBoard({ reflow = false } = {}) {
   const cards = cardList();
@@ -74,11 +75,12 @@ function arrangeBoard({ reflow = false } = {}) {
   cards.forEach(card => { card.style.width = `${cardWidth}px`; });
   const maxCardHeight = Math.max(...cards.map(card => card.offsetHeight));
   const rowHeight = maxCardHeight + gap * 1.5;
+  const topInset = 64;
   if (reflow) positions.clear();
   if (reflow) {
     cards.forEach((card, index) => {
       const row = Math.floor(index / cols), col = index % cols;
-      positions.set(card.dataset.questionId, { x: gap + col * slotWidth, y: gap + row * rowHeight });
+      positions.set(card.dataset.questionId, { x: gap + col * slotWidth, y: topInset + row * rowHeight });
     });
   } else {
     for (const card of cards) {
@@ -94,7 +96,7 @@ function arrangeBoard({ reflow = false } = {}) {
     lowest = Math.max(lowest, p.y + card.offsetHeight);
   }
   const rows = Math.ceil(cards.length / cols);
-  boardHeight = Math.max(viewport.clientHeight, lowest + gap, rows * rowHeight + gap * 2);
+  boardHeight = Math.max(viewport.clientHeight, lowest + gap, rows * rowHeight + topInset + gap);
   board.style.width = `${boardWidth}px`; board.style.height = `${boardHeight}px`;
   applyView();
 }
@@ -148,6 +150,7 @@ function startPinch() {
 }
 viewport.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
+  if (event.target.closest?.('.board-tools')) return;
   event.preventDefault(); viewport.setPointerCapture(event.pointerId);
   const p = point(event); pointers.set(event.pointerId, { ...p, type: event.pointerType });
   if (pointers.size >= 2 && [...pointers.values()].filter(pointer => pointer.type === 'touch').length >= 2) {
