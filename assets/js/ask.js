@@ -24,14 +24,7 @@ function dateLabel(value) {
   return Number.isNaN(date.getTime()) ? 'Recently' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }
 function cardList() { return [...board.querySelectorAll('.question-card')]; }
-function clampPan() {
-  const vw = viewport.clientWidth, vh = viewport.clientHeight;
-  const contentW = boardWidth * scale, contentH = boardHeight * scale;
-  panX = contentW <= vw ? (vw - contentW) / 2 : Math.max(vw - contentW, Math.min(0, panX));
-  panY = contentH <= vh ? (vh - contentH) / 2 : Math.max(vh - contentH, Math.min(0, panY));
-}
 function applyView() {
-  clampPan();
   board.style.transform = `translate3d(${panX.toFixed(2)}px,${panY.toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
   viewport.style.setProperty('--dot-size', `${16 * scale}px`);
   viewport.style.setProperty('--dots-x', `${panX.toFixed(2)}px`);
@@ -48,6 +41,20 @@ function zoomAt(nextScale, cx = viewport.clientWidth / 2, cy = viewport.clientHe
 function overlaps(x, y, w, h, card, gap) {
   const p = positions.get(card.dataset.questionId);
   return p && x < p.x + card.offsetWidth + gap && x + w + gap > p.x && y < p.y + card.offsetHeight + gap && y + h + gap > p.y;
+}
+function moveCardSafely(card, targetX, targetY) {
+  const id = card.dataset.questionId, pos = positions.get(id);
+  const others = cardList().filter(other => other !== card);
+  const dx = targetX - pos.x, dy = targetY - pos.y;
+  const steps = Math.min(160, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10)));
+  let x = pos.x, y = pos.y;
+  for (let step = 1; step <= steps; step++) {
+    const nextX = pos.x + dx * step / steps, nextY = pos.y + dy * step / steps;
+    if (others.some(other => overlaps(nextX, nextY, card.offsetWidth, card.offsetHeight, other, 7))) break;
+    x = nextX; y = nextY;
+  }
+  pos.x = x; pos.y = y;
+  card.style.left = `${x}px`; card.style.top = `${y}px`;
 }
 function findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap) {
   const topInset = 64;
@@ -111,9 +118,7 @@ function bindCard(card) {
     if (!moves[event.key]) return;
     event.preventDefault();
     const p = positions.get(card.dataset.questionId), [dx, dy] = moves[event.key];
-    p.x = Math.max(0, Math.min(boardWidth - card.offsetWidth, p.x + dx));
-    p.y = Math.max(0, Math.min(boardHeight - card.offsetHeight, p.y + dy));
-    card.style.left = `${p.x}px`; card.style.top = `${p.y}px`;
+    moveCardSafely(card, p.x + dx, p.y + dy);
   });
 }
 function render(items) {
@@ -189,10 +194,12 @@ viewport.addEventListener('pointermove', event => {
   } else if (gesture.type === 'card') {
     const x = (p.x - panX) / scale - gesture.offsetX;
     const y = (p.y - panY) / scale - gesture.offsetY;
-    const pos = positions.get(gesture.card.dataset.questionId);
-    pos.x = Math.max(0, Math.min(boardWidth - gesture.card.offsetWidth, x));
-    pos.y = Math.max(0, Math.min(boardHeight - gesture.card.offsetHeight, y));
-    gesture.card.style.left = `${pos.x}px`; gesture.card.style.top = `${pos.y}px`;
+    const minX = -panX / scale, minY = -panY / scale;
+    const maxX = (viewport.clientWidth - panX) / scale - gesture.card.offsetWidth;
+    const maxY = (viewport.clientHeight - panY) / scale - gesture.card.offsetHeight;
+    const safeX = maxX < minX ? (minX + maxX) / 2 : Math.max(minX, Math.min(maxX, x));
+    const safeY = maxY < minY ? (minY + maxY) / 2 : Math.max(minY, Math.min(maxY, y));
+    moveCardSafely(gesture.card, safeX, safeY);
   }
 });
 function endPointer(event) {
@@ -208,7 +215,19 @@ for (const [id, factor] of [['zoom-in', 1.2], ['zoom-out', 1 / 1.2]]) {
   document.getElementById(id).addEventListener('click', () => zoomAt(scale * factor));
 }
 document.getElementById('zoom-reset').addEventListener('click', () => {
-  scale = 1; panX = 0; panY = 0; applyView();
+  const cards = cardList();
+  if (!cards.length) { scale = 1; panX = 0; panY = 0; applyView(); return; }
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const card of cards) {
+    const p = positions.get(card.dataset.questionId);
+    left = Math.min(left, p.x); top = Math.min(top, p.y);
+    right = Math.max(right, p.x + card.offsetWidth); bottom = Math.max(bottom, p.y + card.offsetHeight);
+  }
+  const contentW = Math.max(1, right - left + 48), contentH = Math.max(1, bottom - top + 48);
+  scale = Math.max(minScale, Math.min(1, (viewport.clientWidth - 40) / contentW, (viewport.clientHeight - 40) / contentH));
+  panX = (viewport.clientWidth - (left + right) * scale) / 2;
+  panY = (viewport.clientHeight - (top + bottom) * scale) / 2;
+  applyView();
 });
 viewport.addEventListener('wheel', event => {
   if (event.target.closest?.('.board-tools')) return;
