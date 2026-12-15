@@ -12,6 +12,17 @@ const labels = { delivered: QuestionStatus.DELIVERED, seen: QuestionStatus.SEEN,
 const cookieName = 'ask_admin';
 
 app.disable('x-powered-by');
+// Plesk's local reverse proxy supplies the visitor IP in X-Forwarded-For.
+app.set('trust proxy', 'loopback');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
+  if (_req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
 app.use(express.json({ limit: '16kb' }));
 app.use('/assets', express.static(path.join(root, 'assets'), { maxAge: '1d', etag: true }));
 app.get('/ask', (_req, res) => res.sendFile(path.join(root, 'ask.html')));
@@ -50,16 +61,50 @@ function setAdminCookie(res) {
 }
 function getCookie(req, name) {
   const match = (req.headers.cookie || '').split(';').map((item) => item.trim()).find((item) => item.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
+  if (!match) return '';
+  try { return decodeURIComponent(match.slice(name.length + 1)); } catch { return ''; }
 }
 function publicQuestion(row) {
   return { id: row.id, name: row.name || 'Anonymous', question: row.question, status: row.status.toLowerCase(), createdAt: row.createdAt.toISOString() };
 }
+function createWindowLimiter({ max, windowMs, message }) {
+  const buckets = new Map();
+  let lastSweep = 0;
+  return (req, res) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.expiresAt <= now) {
+      if (buckets.size >= 5000 && now - lastSweep > 60_000) {
+        for (const [ip, current] of buckets) if (current.expiresAt <= now) buckets.delete(ip);
+        lastSweep = now;
+      }
+      if (buckets.size >= 10_000 && !bucket) {
+        res.status(429).json({ error: 'Too many requests. Please try again later.' });
+        return false;
+      }
+      bucket = { count: 0, expiresAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+    if (bucket.count >= max) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.expiresAt - now) / 1000))));
+      res.status(429).json({ error: message });
+      return false;
+    }
+    bucket.count++;
+    return true;
+  };
+}
+const limitSubmission = createWindowLimiter({ max: 5, windowMs: 10 * 60 * 1000, message: 'You have sent several questions recently. Please try again in a few minutes.' });
+const limitAdminLogin = createWindowLimiter({ max: 8, windowMs: 15 * 60 * 1000, message: 'Too many admin sign-in attempts. Please try again in 15 minutes.' });
 
 app.get('/api/questions', async (req, res, next) => {
   try {
     if (req.query.admin === '1') {
+      res.setHeader('Cache-Control', 'no-store');
       if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin access is not configured. Set ADMIN_PASSWORD in Plesk and restart the Node app.' });
+      if (!process.env.ADMIN_SESSION_SECRET) return res.status(503).json({ error: 'Admin sessions are not configured. Set ADMIN_SESSION_SECRET in Plesk and restart the Node app.' });
+      if (!limitAdminLogin(req, res)) return;
       if (!isValidAdminPassword(req.get('X-Admin-Password'))) return res.status(401).json({ error: 'Incorrect admin password. Check ADMIN_PASSWORD in Plesk.' });
       setAdminCookie(res);
       const questions = await prisma.question.findMany({ orderBy: { createdAt: 'desc' } });
@@ -73,11 +118,17 @@ app.post('/api/questions', async (req, res, next) => {
   try {
     const { action } = req.body || {};
     if (action === 'submit') {
+      if (!limitSubmission(req, res)) return;
+      // Bots often fill every field. Accept the request without storing it.
+      if (typeof req.body.website === 'string' && req.body.website.trim()) return res.status(202).json({ ok: true });
       const question = typeof req.body.question === 'string' ? req.body.question.trim() : '';
       const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-      if ([...question].length < 4 || [...question].length > 1200) return res.status(422).json({ error: 'Questions must be 4–1,200 characters.' });
-      if ([...name].length > 60) return res.status(422).json({ error: 'Name must be 60 characters or fewer.' });
-      const created = await prisma.question.create({ data: { question, name: name || null } });
+      const cleanQuestion = question.normalize('NFC');
+      const cleanName = name.normalize('NFC');
+      if ([...cleanQuestion].length < 4 || [...cleanQuestion].length > 1200) return res.status(422).json({ error: 'Questions must be 4–1,200 characters.' });
+      if ([...cleanName].length > 60) return res.status(422).json({ error: 'Name must be 60 characters or fewer.' });
+      if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(cleanQuestion + cleanName)) return res.status(422).json({ error: 'Please remove control characters from your question.' });
+      const created = await prisma.question.create({ data: { question: cleanQuestion, name: cleanName || null } });
       return res.status(201).json({ ok: true, question: publicQuestion(created) });
     }
     if (action === 'status') {
@@ -109,6 +160,8 @@ app.post('/api/questions', async (req, res, next) => {
 app.use((req, res) => res.status(404).sendFile(path.join(root, '404.html')));
 app.use((error, _req, res, _next) => {
   console.error(error);
+  if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large.' });
+  if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Request body must be valid JSON.' });
   if (!_req.path.startsWith('/api/')) {
     return res.status(500).type('text').send('The portfolio page could not be loaded. Check that index.html, ask.html, admin.html, and assets/ are in the configured Plesk application root.');
   }

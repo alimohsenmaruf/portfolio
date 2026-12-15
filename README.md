@@ -13,4 +13,6 @@ Plesk's Node.js support runs the configured startup file and provides custom env
 
 The admin panel checks the password against `ADMIN_PASSWORD`. A successful login creates an HttpOnly, Secure, SameSite=Strict session cookie valid for two hours. Restart the Node app in Plesk after changing environment variables.
 
+Question submissions are limited to five per visitor IP every ten minutes, and admin sign-in is limited to eight attempts every fifteen minutes. The submission form includes a bot honeypot. These limits are held in memory and reset when the Node app restarts; use a shared rate-limit store if the app is later run across multiple workers. The app trusts forwarded client IPs only from loopback proxies, as expected for Plesk's local proxy setup.
+
 The Prisma schema and initial migration are in `prisma/`. `/api/questions` serves the public question list and submissions; admin requests use the same endpoint with the signed session cookie.

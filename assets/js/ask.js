@@ -12,7 +12,9 @@ const positions = new Map();
 const pointers = new Map();
 let boardWidth = 0, boardHeight = 0;
 let scale = 1, panX = 0, panY = 0, gesture = null;
+let initialOverviewApplied = false;
 const minScale = .55, maxScale = 2.5;
+const boardHint = document.getElementById('board-hint');
 
 async function readJson(response) {
   const body = await response.text();
@@ -110,6 +112,30 @@ function arrangeBoard({ reflow = false } = {}) {
   board.style.width = `${boardWidth}px`; board.style.height = `${boardHeight}px`;
   applyView();
 }
+function fitOverview() {
+  const cards = cardList();
+  if (!cards.length) {
+    scale = 1; panX = 0; panY = 0; applyView(); return;
+  }
+  const width = viewport.clientWidth;
+  const gap = width < 520 ? 11 : 16;
+  const minCardWidth = width < 520 ? 124 : 205;
+  const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
+  const maxCardHeight = Math.max(...cards.map(card => card.offsetHeight));
+  const rowHeight = maxCardHeight + gap * 1.5;
+  const targetCards = width < 520 ? 6 : 15;
+  const targetRows = Math.ceil(Math.min(cards.length, targetCards) / cols);
+  const contentHeight = 64 + targetRows * rowHeight + gap;
+  const availableHeight = Math.max(1, viewport.clientHeight - 42);
+  const fitted = Math.min(1, availableHeight / contentHeight);
+  scale = Math.max(minScale, cards.length > targetCards ? Math.min(.84, fitted) : fitted);
+  panX = (viewport.clientWidth - boardWidth * scale) / 2;
+  panY = 12;
+  applyView();
+}
+function dismissHint() {
+  boardHint?.classList.add('is-gone');
+}
 function bindCard(card) {
   card.tabIndex = 0;
   card.setAttribute('aria-label', 'Question card. Drag to move. Use arrow keys to move it.');
@@ -142,7 +168,13 @@ function render(items) {
     const status = document.createElement('span'); status.className = `status status-${item.status}`; status.textContent = labels[item.status] || 'Delivered';
     card.append(meta, body, status); board.append(card); bindCard(card);
   }
-  requestAnimationFrame(() => arrangeBoard({ reflow: boardWidth > 0 && Math.abs(viewport.clientWidth - boardWidth) > 1 }));
+  requestAnimationFrame(() => {
+    arrangeBoard({ reflow: boardWidth > 0 && Math.abs(viewport.clientWidth - boardWidth) > 1 });
+    if (!initialOverviewApplied) {
+      fitOverview();
+      initialOverviewApplied = true;
+    }
+  });
 }
 function point(event) {
   const rect = viewport.getBoundingClientRect();
@@ -158,7 +190,8 @@ function startPinch() {
 }
 viewport.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
-  if (event.target.closest?.('.board-tools')) return;
+  if (event.target.closest?.('.board-tools, .board-hint')) return;
+  dismissHint();
   event.preventDefault(); viewport.setPointerCapture(event.pointerId);
   const p = point(event); pointers.set(event.pointerId, { ...p, type: event.pointerType });
   if (pointers.size >= 2 && [...pointers.values()].filter(pointer => pointer.type === 'touch').length >= 2) {
@@ -212,25 +245,26 @@ function endPointer(event) {
 viewport.addEventListener('pointerup', endPointer);
 viewport.addEventListener('pointercancel', endPointer);
 for (const [id, factor] of [['zoom-in', 1.2], ['zoom-out', 1 / 1.2]]) {
-  document.getElementById(id).addEventListener('click', () => zoomAt(scale * factor));
+  document.getElementById(id).addEventListener('click', () => { dismissHint(); zoomAt(scale * factor); });
 }
-document.getElementById('zoom-reset').addEventListener('click', () => {
-  const cards = cardList();
-  if (!cards.length) { scale = 1; panX = 0; panY = 0; applyView(); return; }
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const card of cards) {
-    const p = positions.get(card.dataset.questionId);
-    left = Math.min(left, p.x); top = Math.min(top, p.y);
-    right = Math.max(right, p.x + card.offsetWidth); bottom = Math.max(bottom, p.y + card.offsetHeight);
-  }
-  const contentW = Math.max(1, right - left + 48), contentH = Math.max(1, bottom - top + 48);
-  scale = Math.max(minScale, Math.min(1, (viewport.clientWidth - 40) / contentW, (viewport.clientHeight - 40) / contentH));
-  panX = (viewport.clientWidth - (left + right) * scale) / 2;
-  panY = (viewport.clientHeight - (top + bottom) * scale) / 2;
-  applyView();
-});
+document.getElementById('zoom-reset').addEventListener('click', () => { dismissHint(); fitOverview(); });
+document.getElementById('dismiss-hint').addEventListener('click', dismissHint);
+if ('IntersectionObserver' in window) {
+  const hintObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      boardHint?.classList.add('is-visible');
+      window.setTimeout(dismissHint, 13000);
+      hintObserver.disconnect();
+    }
+  }, { threshold: .2 });
+  hintObserver.observe(viewport);
+} else {
+  boardHint?.classList.add('is-visible');
+  window.setTimeout(dismissHint, 13000);
+}
 viewport.addEventListener('wheel', event => {
   if (event.target.closest?.('.board-tools')) return;
+  dismissHint();
   const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
   const dx = event.deltaX * multiplier, dy = event.deltaY * multiplier;
   if (event.ctrlKey || event.metaKey || Math.abs(dy) >= Math.abs(dx)) {
@@ -255,7 +289,7 @@ question.addEventListener('input', () => { count.textContent = `${question.value
 form.addEventListener('submit', async event => {
   event.preventDefault(); const button = form.querySelector('button'); button.disabled = true; message.textContent = 'Sending…';
   try {
-    const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'submit', name: form.elements.name.value, question: question.value }) });
+    const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'submit', name: form.elements.name.value, question: question.value, website: form.elements.website.value }) });
     const data = await readJson(response); if (!response.ok) throw new Error(data.error || 'Could not send your question.');
     form.reset(); count.textContent = '0 / 1200'; message.textContent = 'Your question has been delivered. Thanks for asking.'; await load();
   } catch (error) { message.textContent = error.message; }
