@@ -58,15 +58,33 @@ function moveCardSafely(card, targetX, targetY) {
   pos.x = x; pos.y = y;
   card.style.left = `${x}px`; card.style.top = `${y}px`;
 }
-function findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap) {
+function cardSpan(card, cols) {
+  const length = [...(card.querySelector('.question-body')?.textContent || '')].length;
+  const span = length > 480 ? (cols >= 4 ? 3 : cols >= 3 ? 2 : 1) : length > 180 && cols >= 3 ? 2 : 1;
+  card.dataset.span = String(span);
+  return span;
+}
+function findOpenSpot(card, cards, cols, slotWidth, gap) {
   const topInset = 64;
-  for (let row = 0; row < cards.length + 10; row++) {
-    for (let col = 0; col < cols; col++) {
-      const x = gap + col * slotWidth, y = topInset + row * rowHeight;
+  const span = Number(card.dataset.span) || 1;
+  const xs = Array.from({ length: cols - span + 1 }, (_, col) => gap + col * slotWidth);
+  const ys = [topInset];
+  for (const other of cards) {
+    if (other === card) continue;
+    const p = positions.get(other.dataset.questionId);
+    if (p) ys.push(p.y + other.offsetHeight + gap);
+  }
+  ys.sort((a, b) => a - b);
+  for (const y of ys) {
+    for (const x of xs) {
       if (!cards.some(other => other !== card && overlaps(x, y, card.offsetWidth, card.offsetHeight, other, gap * .55))) return { x, y };
     }
   }
-  return { x: gap, y: topInset + (cards.length + 1) * rowHeight };
+  const lowest = cards.reduce((bottom, other) => {
+    const p = positions.get(other.dataset.questionId);
+    return p ? Math.max(bottom, p.y + other.offsetHeight) : bottom;
+  }, topInset);
+  return { x: gap, y: lowest + gap };
 }
 function arrangeBoard({ reflow = false } = {}) {
   const cards = cardList();
@@ -77,27 +95,36 @@ function arrangeBoard({ reflow = false } = {}) {
     applyView(); return;
   }
   const widthChanged = boardWidth > 0 && Math.abs(width - boardWidth) > 1;
-  reflow = reflow || widthChanged;
+  reflow = reflow || widthChanged || positions.size === 0;
   boardWidth = width;
   const gap = width < 520 ? 11 : 16;
   const minCardWidth = width < 520 ? 124 : 205;
   const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
   const slotWidth = width / cols;
-  const cardWidth = Math.max(1, Math.floor(slotWidth - gap * 1.35));
-  cards.forEach(card => { card.style.width = `${cardWidth}px`; });
-  const maxCardHeight = Math.max(...cards.map(card => card.offsetHeight));
-  const rowHeight = maxCardHeight + gap * 1.5;
+  cards.forEach(card => {
+    const span = cardSpan(card, cols);
+    card.style.width = `${Math.max(1, Math.floor(slotWidth * span - gap * 1.35))}px`;
+  });
   const topInset = 64;
   if (reflow) positions.clear();
   if (reflow) {
-    cards.forEach((card, index) => {
-      const row = Math.floor(index / cols), col = index % cols;
-      positions.set(card.dataset.questionId, { x: gap + col * slotWidth, y: topInset + row * rowHeight });
+    const columnBottoms = Array(cols).fill(topInset);
+    cards.forEach(card => {
+      const span = Number(card.dataset.span) || 1;
+      let bestCol = 0, bestY = Infinity;
+      for (let col = 0; col <= cols - span; col++) {
+        const y = Math.max(...columnBottoms.slice(col, col + span));
+        if (y < bestY) { bestY = y; bestCol = col; }
+      }
+      const x = gap + bestCol * slotWidth;
+      positions.set(card.dataset.questionId, { x, y: bestY });
+      const bottom = bestY + card.offsetHeight + gap;
+      for (let col = bestCol; col < bestCol + span; col++) columnBottoms[col] = bottom;
     });
   } else {
     for (const card of cards) {
       if (!positions.has(card.dataset.questionId)) {
-        positions.set(card.dataset.questionId, findOpenSpot(card, cards, cols, slotWidth, rowHeight, gap));
+        positions.set(card.dataset.questionId, findOpenSpot(card, cards, cols, slotWidth, gap));
       }
     }
   }
@@ -107,8 +134,7 @@ function arrangeBoard({ reflow = false } = {}) {
     card.style.left = `${p.x}px`; card.style.top = `${p.y}px`;
     lowest = Math.max(lowest, p.y + card.offsetHeight);
   }
-  const rows = Math.ceil(cards.length / cols);
-  boardHeight = Math.max(viewport.clientHeight, lowest + gap, rows * rowHeight + topInset + gap);
+  boardHeight = Math.max(viewport.clientHeight, lowest + gap);
   board.style.width = `${boardWidth}px`; board.style.height = `${boardHeight}px`;
   applyView();
 }
@@ -118,19 +144,19 @@ function fitOverview() {
     scale = 1; panX = 0; panY = 0; applyView(); return;
   }
   const width = viewport.clientWidth;
-  const gap = width < 520 ? 11 : 16;
-  const minCardWidth = width < 520 ? 124 : 205;
-  const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
-  const maxCardHeight = Math.max(...cards.map(card => card.offsetHeight));
-  const rowHeight = maxCardHeight + gap * 1.5;
   const targetCards = width < 520 ? 6 : 15;
-  const targetRows = Math.ceil(Math.min(cards.length, targetCards) / cols);
-  const contentHeight = 64 + targetRows * rowHeight + gap;
-  const availableHeight = Math.max(1, viewport.clientHeight - 42);
-  const fitted = Math.min(1, availableHeight / contentHeight);
+  const preview = cards.slice(0, targetCards);
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const card of preview) {
+    const p = positions.get(card.dataset.questionId);
+    left = Math.min(left, p.x); top = Math.min(top, p.y);
+    right = Math.max(right, p.x + card.offsetWidth); bottom = Math.max(bottom, p.y + card.offsetHeight);
+  }
+  const contentWidth = right - left + 36, contentHeight = bottom - top + 36;
+  const fitted = Math.min(1, (viewport.clientWidth - 36) / contentWidth, (viewport.clientHeight - 42) / contentHeight);
   scale = Math.max(minScale, cards.length > targetCards ? Math.min(.84, fitted) : fitted);
-  panX = (viewport.clientWidth - boardWidth * scale) / 2;
-  panY = 12;
+  panX = (viewport.clientWidth - (left + right) * scale) / 2;
+  panY = (viewport.clientHeight - (top + bottom) * scale) / 2;
   applyView();
 }
 function dismissHint() {
