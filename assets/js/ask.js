@@ -73,6 +73,17 @@ function cardSpan(card, cols) {
   card.dataset.span = String(span);
   return span;
 }
+function syncCardPreviews(cards = cardList()) {
+  const isMobile = viewport.clientWidth < 520;
+  for (const card of cards) {
+    const toggle = card.querySelector('.question-expand');
+    if (!toggle) continue;
+    const expanded = card.dataset.expanded === 'true';
+    card.classList.toggle('is-collapsed', isMobile && !expanded);
+    toggle.textContent = expanded ? 'Show less' : 'Read full message';
+    toggle.setAttribute('aria-expanded', String(expanded));
+  }
+}
 function findOpenSpot(card, cards, cols, slotWidth, gap) {
   const topInset = 64;
   const span = Number(card.dataset.span) || 1;
@@ -97,6 +108,7 @@ function findOpenSpot(card, cards, cols, slotWidth, gap) {
 }
 function arrangeBoard({ reflow = false } = {}) {
   const cards = cardList();
+  syncCardPreviews(cards);
   const width = Math.max(1, viewport.clientWidth);
   if (!cards.length) {
     boardWidth = width; boardHeight = viewport.clientHeight;
@@ -191,7 +203,21 @@ function render(items) {
     meta.append(who, date);
     const body = document.createElement('p'); body.className = 'question-body'; body.textContent = item.question;
     const status = document.createElement('span'); status.className = `status status-${item.status}`; status.textContent = labels[item.status] || 'Delivered';
-    card.append(meta, body, status); board.append(card); bindCard(card);
+    card.append(meta, body);
+    if ([...item.question].length > 180) {
+      card.dataset.expanded = 'false';
+      const toggle = document.createElement('button');
+      toggle.type = 'button'; toggle.className = 'question-expand'; toggle.textContent = 'Read full message';
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('pointerdown', event => event.stopPropagation());
+      toggle.addEventListener('click', () => {
+        card.dataset.expanded = String(card.dataset.expanded !== 'true');
+        syncCardPreviews([card]);
+        requestAnimationFrame(() => arrangeBoard({ reflow: true }));
+      });
+      card.append(toggle);
+    }
+    card.append(status); board.append(card); bindCard(card);
   }
   requestAnimationFrame(() => {
     arrangeBoard({ reflow: boardWidth > 0 && Math.abs(viewport.clientWidth - boardWidth) > 1 });
