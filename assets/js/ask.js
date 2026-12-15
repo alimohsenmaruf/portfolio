@@ -58,6 +58,15 @@ function moveCardSafely(card, targetX, targetY) {
   pos.x = x; pos.y = y;
   card.style.left = `${x}px`; card.style.top = `${y}px`;
 }
+function moveCard(card, targetX, targetY) {
+  const pos = positions.get(card.dataset.questionId);
+  pos.x = Math.max(8, Math.min(boardWidth - card.offsetWidth - 8, targetX));
+  pos.y = Math.max(8, targetY);
+  card.style.left = `${pos.x}px`;
+  card.style.top = `${pos.y}px`;
+  boardHeight = Math.max(boardHeight, pos.y + card.offsetHeight + 16);
+  board.style.height = `${boardHeight}px`;
+}
 function cardSpan(card, cols) {
   const length = [...(card.querySelector('.question-body')?.textContent || '')].length;
   const span = length > 480 ? (cols >= 4 ? 3 : cols >= 3 ? 2 : 1) : length > 180 && cols >= 3 ? 2 : 1;
@@ -108,18 +117,8 @@ function arrangeBoard({ reflow = false } = {}) {
   const topInset = 64;
   if (reflow) positions.clear();
   if (reflow) {
-    const columnBottoms = Array(cols).fill(topInset);
     cards.forEach(card => {
-      const span = Number(card.dataset.span) || 1;
-      let bestCol = 0, bestY = Infinity;
-      for (let col = 0; col <= cols - span; col++) {
-        const y = Math.max(...columnBottoms.slice(col, col + span));
-        if (y < bestY) { bestY = y; bestCol = col; }
-      }
-      const x = gap + bestCol * slotWidth;
-      positions.set(card.dataset.questionId, { x, y: bestY });
-      const bottom = bestY + card.offsetHeight + gap;
-      for (let col = bestCol; col < bestCol + span; col++) columnBottoms[col] = bottom;
+      positions.set(card.dataset.questionId, findOpenSpot(card, cards, cols, slotWidth, gap));
     });
   } else {
     for (const card of cards) {
@@ -253,20 +252,41 @@ viewport.addEventListener('pointermove', event => {
   } else if (gesture.type === 'card') {
     const x = (p.x - panX) / scale - gesture.offsetX;
     const y = (p.y - panY) / scale - gesture.offsetY;
-    const minX = -panX / scale, minY = -panY / scale;
-    const maxX = (viewport.clientWidth - panX) / scale - gesture.card.offsetWidth;
-    const maxY = (viewport.clientHeight - panY) / scale - gesture.card.offsetHeight;
-    const safeX = maxX < minX ? (minX + maxX) / 2 : Math.max(minX, Math.min(maxX, x));
-    const safeY = maxY < minY ? (minY + maxY) / 2 : Math.max(minY, Math.min(maxY, y));
-    moveCardSafely(gesture.card, safeX, safeY);
+    moveCard(gesture.card, x, y);
   }
 });
 function endPointer(event) {
   pointers.delete(event.pointerId);
-  if (gesture?.type === 'card' && gesture.id === event.pointerId) gesture.card.classList.remove('is-dragging');
+  if (gesture?.type === 'card' && gesture.id === event.pointerId) {
+    gesture.card.classList.remove('is-dragging');
+    settleCard(gesture.card);
+  }
   if (gesture?.type === 'pan' && gesture.id === event.pointerId) viewport.classList.remove('is-panning');
   if (gesture?.type === 'pinch' && pointers.size < 2) gesture = null;
   else if (gesture?.id === event.pointerId) gesture = null;
+}
+function settleCard(card) {
+  const pos = positions.get(card.dataset.questionId);
+  const others = cardList().filter(other => other !== card);
+  const isOverlapping = others.some(other => overlaps(pos.x, pos.y, card.offsetWidth, card.offsetHeight, other, 4));
+  if (isOverlapping) {
+    const width = viewport.clientWidth;
+    const gap = width < 520 ? 11 : 16;
+    const minCardWidth = width < 520 ? 124 : 205;
+    const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
+    const slotWidth = width / cols;
+    const spot = findOpenSpot(card, cardList(), cols, slotWidth, gap);
+    pos.x = spot.x;
+    pos.y = spot.y;
+    card.style.left = `${pos.x}px`;
+    card.style.top = `${pos.y}px`;
+  }
+  const lowest = cardList().reduce((bottom, item) => {
+    const itemPos = positions.get(item.dataset.questionId);
+    return itemPos ? Math.max(bottom, itemPos.y + item.offsetHeight) : bottom;
+  }, viewport.clientHeight);
+  boardHeight = Math.max(viewport.clientHeight, lowest + 16);
+  board.style.height = `${boardHeight}px`;
 }
 viewport.addEventListener('pointerup', endPointer);
 viewport.addEventListener('pointercancel', endPointer);
