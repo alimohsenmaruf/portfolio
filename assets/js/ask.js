@@ -74,12 +74,11 @@ function cardSpan(card, cols) {
   return span;
 }
 function syncCardPreviews(cards = cardList()) {
-  const isMobile = viewport.clientWidth < 520;
   for (const card of cards) {
     const toggle = card.querySelector('.question-expand');
     if (!toggle) continue;
     const expanded = card.dataset.expanded === 'true';
-    card.classList.toggle('is-collapsed', isMobile && !expanded);
+    card.classList.toggle('is-collapsed', !expanded);
     toggle.textContent = expanded ? 'Show less' : 'Read full message';
     toggle.setAttribute('aria-expanded', String(expanded));
   }
@@ -155,7 +154,10 @@ function fitOverview() {
     scale = 1; panX = 0; panY = 0; applyView(); return;
   }
   const width = viewport.clientWidth;
-  const targetCards = width < 520 ? 6 : 15;
+  const gap = width < 520 ? 11 : 16;
+  const minCardWidth = width < 520 ? 124 : 205;
+  const cols = Math.max(1, Math.min(6, Math.floor(width / (minCardWidth + gap))));
+  const targetCards = width < 520 ? 6 : cols * 3;
   const preview = cards.slice(0, targetCards);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const card of preview) {
@@ -165,7 +167,9 @@ function fitOverview() {
   }
   const contentWidth = right - left + 36, contentHeight = bottom - top + 36;
   const fitted = Math.min(1, (viewport.clientWidth - 36) / contentWidth, (viewport.clientHeight - 42) / contentHeight);
-  scale = Math.max(minScale, cards.length > targetCards ? Math.min(.84, fitted) : fitted);
+  const overviewFloor = width < 520 ? minScale : .68;
+  const overviewCap = width < 520 ? .84 : .92;
+  scale = Math.max(overviewFloor, cards.length > targetCards ? Math.min(overviewCap, fitted) : fitted);
   panX = (viewport.clientWidth - (left + right) * scale) / 2;
   panY = (viewport.clientHeight - (top + bottom) * scale) / 2;
   applyView();

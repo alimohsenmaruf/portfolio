@@ -59,7 +59,9 @@
 .question-meta span{min-width:0;overflow-wrap:anywhere}
 .question-meta time{flex:none;text-align:right;font-weight:400}
 .question-body{margin:14px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:400 18px/1.34 var(--s)}
-.question-expand{display:none}
+.question-card.is-collapsed .question-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+.question-expand{display:inline-flex;align-items:center;min-height:30px;margin:0 0 11px;padding:3px 9px;border:1px solid #1e5a3c35;border-radius:99px;background:#1e5a3c0b;color:var(--g);font:600 10px var(--d);cursor:pointer;touch-action:manipulation}
+.question-expand:hover{background:#1e5a3c15}
 .status{display:inline-flex;align-items:center;gap:7px;color:var(--g);font:600 10px var(--d)}
 .status::before{width:7px;height:7px;border-radius:50%;background:currentColor;content:""}
 .status-seen{color:#a06b00}.status-answered{color:#24725a}.status-rejected{color:#a24d3e}.status-delivered{color:#526b5d}
@@ -142,9 +144,7 @@
   .question-card{padding:19px 12px 13px;border-radius:5px 5px 10px 5px}
   .question-meta{font-size:10px}
   .question-body{margin:10px 0 11px;font-size:16px;line-height:1.3}
-  .question-card.is-collapsed .question-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
-  .question-expand{display:inline-flex;align-items:center;min-height:30px;margin:0 0 11px;padding:3px 9px;border:1px solid #1e5a3c35;border-radius:99px;background:#1e5a3c0b;color:var(--g);font:600 10px var(--d);cursor:pointer;touch-action:manipulation}
-  .question-expand:hover{background:#1e5a3c15}
+  .question-card.is-collapsed .question-body{-webkit-line-clamp:6}
   .status{font-size:10px}
 }
 @media(min-width:1080px){
