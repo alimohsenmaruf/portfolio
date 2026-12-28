@@ -9,50 +9,41 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..500;1,6..72,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/style.css?v=4">
-<style>
-.projects-page{min-height:100svh;padding:130px 5vw 9vh;background:var(--silt)}
-.projects-heading{display:flex;justify-content:space-between;align-items:end;gap:32px;margin:0 auto 7vh;max-width:1300px}
-.projects-heading h1{font:800 clamp(64px,12vw,170px)/.82 var(--d);letter-spacing:-.075em}
-.projects-heading p{max-width:300px;font:400 20px/1.35 var(--s);color:var(--mut)}
-.project-grid{max-width:1300px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.project-card{display:grid;grid-template-rows:minmax(270px,34vw) auto;overflow:hidden;border-radius:28px;background:var(--ink);color:#fff;transition:transform .25s,box-shadow .25s}
-.project-card:hover{transform:translateY(-5px);box-shadow:0 22px 50px #10231b22}
-.project-art{position:relative;display:grid;place-items:center;overflow:hidden;background:#050505;color:#eee}
-.ascii-sample{margin:0;font:700 clamp(7px,1.1vw,14px)/1 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;letter-spacing:0;text-shadow:0 0 12px #fff5}
-.project-art::after{content:"9:16 · VIDEO TO ASCII";position:absolute;left:20px;bottom:18px;color:#aaa;font:600 11px var(--d);letter-spacing:.13em}
-.project-copy{padding:26px 30px 30px}.project-copy small{color:#f4b63d;font:600 12px var(--d);letter-spacing:.12em;text-transform:uppercase}
-.project-copy h2{margin:10px 0;font-size:clamp(34px,4vw,54px);letter-spacing:-.04em}.project-copy p{max-width:52ch;color:#ffffffb8;font-size:17px}
-.project-link{display:inline-flex;gap:12px;align-items:center;margin-top:22px;font:600 14px var(--d)}.project-link span{color:#f4b63d;transition:transform .2s}.project-card:hover .project-link span{transform:translate(4px,-4px)}
-.projects-back{max-width:1300px;margin:7vh auto 0;font:600 14px var(--d)}.projects-back a{text-decoration:underline;text-underline-offset:5px}
-@media(max-width:760px){.projects-page{padding:110px 5vw 8vh}.projects-heading{display:block;margin-bottom:5vh}.projects-heading p{margin-top:20px}.project-grid{grid-template-columns:1fr}.project-card{grid-template-rows:minmax(250px,68vw) auto;border-radius:22px}.ascii-sample{font-size:2.1vw}.project-copy{padding:23px}.projects-heading h1{font-size:clamp(64px,17vw,120px)}}
-</style>
+<link rel="stylesheet" href="/assets/css/projects.css">
 </head>
 <body>
 <nav class="nav" aria-label="Main"><a class="mark" href="/">Ali Mohsen Maruf</a><a href="/">Home</a><a href="/projects" aria-current="page">Projects</a><a href="/ask">Ask</a><a class="cta" href="/#contact">Contact</a></nav>
 <main class="projects-page">
-<header class="projects-heading"><h1>Projects</h1><p>Products, experiments, and little tools made to explore an idea.</p></header>
-<section class="project-grid" aria-label="Projects">
+<header class="projects-hero">
+<p class="projects-kicker"><span>Portfolio / Selected experiments</span><span>01 — ∞</span></p>
+<div class="projects-title"><h1>Projects<span>.</span></h1><p>Small experiments, useful tools, and ideas I wanted to bring to life.</p></div>
+<p class="projects-coordinate">A collection of things made along the way <span>↘</span></p>
+</header>
+<section class="projects-list" aria-label="Projects">
+<div class="projects-section-title"><small>01 / DIGITAL TOOLS</small><h2>Made to be played with.</h2></div>
+<div class="project-grid">
 <a class="project-card" href="/projects/ascii-art/">
-<div class="project-art" aria-hidden="true"><pre class="ascii-sample">       .-=========-.       
-     .+*#%%%%%%%%%#*+.     
-    :*#%%%%%%%%%%%%%#*:    
-   =#%%%%%#*+++*#%%%%%#=   
-  :#%%%%#+       +#%%%%#:  
-  *%%%%#=         =#%%%%*  
- :%%%%%+           +%%%%%: 
- +%%%%#             #%%%%+ 
- +%%%%#             #%%%%+ 
- :%%%%%+           +%%%%%: 
-  *%%%%#=         =#%%%%*  
-  :#%%%%#+       +#%%%%#:  
-   =#%%%%%#*+++*#%%%%%#=   
-    :*#%%%%%%%%%%%%%#*:    
-     .+*#%%%%%%%%%#*+.     
-       '-=========-'       </pre></div>
-<div class="project-copy"><small>Browser tool · Video</small><h2>ASCII Art</h2><p>Turn a video from your device into a portrait ASCII reel, then download the finished clip.</p><span class="project-link">Make an ASCII reel <span>↗</span></span></div>
+<div class="project-art" aria-hidden="true"><span class="art-tag">VIDEO STUDY 001</span><pre class="ascii-sample">       .-=========-.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+     .+*#%%%%%%%%%#*+.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    :*#%%%%%%%%%%%%%#*:&nbsp;&nbsp;&nbsp;&nbsp;
+   =#%%%%%#*+++*#%%%%%#=&nbsp;&nbsp;&nbsp;
+  :#%%%%#+       +#%%%%#:&nbsp;&nbsp;
+  *%%%%#=         =#%%%%*&nbsp;&nbsp;
+ :%%%%%+           +%%%%%:&nbsp;
+ +%%%%#             #%%%%+
+ +%%%%#             #%%%%+
+ :%%%%%+           +%%%%%:&nbsp;
+  *%%%%#=         =#%%%%*&nbsp;&nbsp;
+  :#%%%%#+       +#%%%%#:&nbsp;&nbsp;
+   =#%%%%%#*+++*#%%%%%#=&nbsp;&nbsp;&nbsp;
+    :*#%%%%%%%%%%%%%#*:&nbsp;&nbsp;&nbsp;&nbsp;
+     .+*#%%%%%%%%%#*+.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+       '-=========-'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</pre></div>
+<div class="project-copy"><div class="project-copy-top"><small>Browser tool · Video</small><span>9:16</span></div><h3>ASCII Art</h3><p>Turn a video from your device into a portrait ASCII reel, then download the finished clip.</p><span class="project-link">Make an ASCII reel <span>↗</span></span></div>
 </a>
+</div>
+<p class="projects-back"><a href="/">Back to the portfolio</a><span>Ali Mohsen Maruf · Savar, Bangladesh</span></p>
 </section>
-<p class="projects-back"><a href="/">Back to the portfolio</a></p>
 </main>
 </body>
 </html>
