@@ -9,6 +9,9 @@
   const exportButton = document.querySelector('#export');
   const download = document.querySelector('#download');
   const status = document.querySelector('#tool-status');
+  const errorDialog = document.querySelector('#error-dialog');
+  const errorMessage = document.querySelector('#error-message');
+  const errorClose = document.querySelector('#error-close');
   const previewState = document.querySelector('#preview-state');
   const timeLabel = document.querySelector('#video-time');
   const chars = ' .:-=+*#%@';
@@ -20,6 +23,17 @@
   let chunks = [];
   let exporting = false;
   let lastPaint = 0;
+
+  function showError(message) {
+    errorMessage.textContent = message;
+    if (!errorDialog.open) errorDialog.showModal();
+    errorClose.focus();
+  }
+
+  errorClose.addEventListener('click', () => errorDialog.close());
+  errorDialog.addEventListener('click', event => {
+    if (event.target === errorDialog) errorDialog.close();
+  });
 
   function formatTime(seconds) {
     if (!Number.isFinite(seconds)) return '00:00';
@@ -89,12 +103,12 @@
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
     if (!file.type.startsWith('video/')) {
-      status.textContent = 'Choose a video file to continue.';
+      showError('Choose a video file to continue.');
       fileInput.value = '';
       return;
     }
     if (file.size > 150 * 1024 * 1024) {
-      status.textContent = 'That file is over 150 MB. Choose a smaller video.';
+      showError('That file is over 150 MB. Choose a smaller video.');
       fileInput.value = '';
       return;
     }
@@ -121,7 +135,8 @@
       previewState.textContent = 'PREVIEWING';
       await video.play();
     } catch (error) {
-      status.textContent = error.message || 'Could not load this video.';
+      status.textContent = 'Choose another video to try again.';
+      showError(error.message || 'Could not load this video.');
       previewState.textContent = 'VIDEO ERROR';
       empty.hidden = false;
     }
@@ -136,12 +151,12 @@
   exportButton.addEventListener('click', async () => {
     if (!video.videoWidth || exporting) return;
     if (!window.MediaRecorder || !canvas.captureStream) {
-      status.textContent = 'Video export is not supported in this browser. Try a recent Chrome, Edge, or Firefox.';
+      showError('Video export is not supported in this browser. Try a recent Chrome, Edge, or Firefox.');
       return;
     }
     const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
     if (!mimeType) {
-      status.textContent = 'This browser does not have a supported video export format.';
+      showError('This browser does not have a supported video export format.');
       return;
     }
     if (outputUrl) URL.revokeObjectURL(outputUrl);
@@ -165,7 +180,8 @@
         video.muted = true;
         video.loop = true;
         exportButton.disabled = false;
-        status.textContent = 'The browser could not finish encoding this video.';
+        status.textContent = 'Export failed. Check the error message and try again.';
+        showError('The browser could not finish encoding this video.');
         previewState.textContent = 'EXPORT FAILED';
       };
       recorder.onstop = () => {
@@ -197,7 +213,8 @@
       video.muted = true;
       video.loop = true;
       exportButton.disabled = false;
-      status.textContent = error.message || 'Could not start the video export.';
+      status.textContent = 'Export failed. Check the error message and try again.';
+      showError(error.message || 'Could not start the video export.');
     }
   });
 
