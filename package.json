@@ -2,7 +2,9 @@
   "name": "ali-mohsen-maruf-portfolio",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=18.18" },
+  "engines": {
+    "node": ">=18.18"
+  },
   "scripts": {
     "start": "node app.js",
     "db:generate": "prisma generate",
@@ -12,6 +14,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.0",
     "express": "^5.1.0",
+    "mediabunny": "^1.66.8",
     "prisma": "^6.19.0"
   }
 }

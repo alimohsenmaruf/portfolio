@@ -1,3 +1,7 @@
+import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, Quality } from '../vendor/mediabunny.min.mjs';
+
+globalThis[Symbol.for('mediabunny:workerUrl')] = new URL('../vendor/mediabunny.worker.js', import.meta.url);
+
 (() => {
   const fileInput = document.querySelector('#video-file');
   const video = document.querySelector('#source-video');
@@ -28,6 +32,24 @@
     errorMessage.textContent = message;
     if (!errorDialog.open) errorDialog.showModal();
     errorClose.focus();
+  }
+
+  async function convertToMp4(webmBlob) {
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(webmBlob) });
+    const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+    const conversion = await Conversion.init({
+      input,
+      output,
+      video: { codec: 'avc', quality: new Quality('high') },
+      audio: { codec: 'aac' }
+    });
+    if (!conversion.isValid) throw new Error('This browser cannot encode the finished reel as a compatible H.264 MP4. Try a recent Safari or Chrome browser.');
+    conversion.onProgress = progress => {
+      status.textContent = `Preparing MP4 for sharing · ${Math.min(99, Math.floor(progress * 100))}%`;
+    };
+    await conversion.execute();
+    if (!output.target.buffer) throw new Error('The browser could not finish preparing the MP4 file.');
+    return new Blob([output.target.buffer], { type: 'video/mp4' });
   }
 
   errorClose.addEventListener('click', () => errorDialog.close());
@@ -184,19 +206,36 @@
         showError('The browser could not finish encoding this video.');
         previewState.textContent = 'EXPORT FAILED';
       };
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         exporting = false;
         video.muted = true;
         video.loop = true;
-        exportButton.disabled = false;
         stream.getTracks().forEach(track => track.stop());
-        const blob = new Blob(chunks, { type: mimeType });
+        const recordedBlob = new Blob(chunks, { type: mimeType });
+        let blob = recordedBlob;
+        let extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        if (extension === 'webm') {
+          status.textContent = 'Preparing an MP4 for social media…';
+          previewState.textContent = 'CONVERTING TO MP4';
+          try {
+            blob = await convertToMp4(recordedBlob);
+            extension = 'mp4';
+          } catch (error) {
+            exportButton.disabled = false;
+            status.textContent = 'MP4 conversion failed. Try a recent Safari or Chrome browser.';
+            previewState.textContent = 'MP4 CONVERSION FAILED';
+            showError(error.message || 'This device could not convert the reel to MP4.');
+            video.currentTime = 0;
+            video.play().catch(() => {});
+            return;
+          }
+        }
+        exportButton.disabled = false;
         outputUrl = URL.createObjectURL(blob);
-        const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
         download.href = outputUrl;
         download.download = `ascii-reel.${extension}`;
         download.hidden = false;
-        status.textContent = `Your ASCII reel is ready · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
+        status.textContent = `Your MP4 reel is ready · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
         previewState.textContent = 'EXPORT READY';
         video.currentTime = 0;
         video.play().catch(() => {});
