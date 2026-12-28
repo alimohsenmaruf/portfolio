@@ -19,7 +19,7 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
   if (_req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
@@ -27,6 +27,8 @@ app.use(express.json({ limit: '16kb' }));
 app.use('/assets', express.static(path.join(root, 'assets'), { maxAge: '1d', etag: true }));
 app.get('/ask', (_req, res) => res.sendFile(path.join(root, 'ask.html')));
 app.get('/admin', (_req, res) => res.sendFile(path.join(root, 'admin.html')));
+app.get(['/projects', '/projects/'], (_req, res) => res.sendFile(path.join(root, 'projects.html')));
+app.get(['/projects/ascii-art', '/projects/ascii-art/'], (_req, res) => res.sendFile(path.join(root, 'projects', 'ascii-art', 'index.html')));
 app.get('/', (_req, res) => res.sendFile(path.join(root, 'index.html')));
 app.get('/404.html', (_req, res) => res.status(404).sendFile(path.join(root, '404.html')));
 

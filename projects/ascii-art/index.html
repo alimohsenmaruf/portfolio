@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII Art Reel Maker | Ali Mohsen Maruf</title>
+<meta name="description" content="Make a portrait ASCII video reel from a video on your device.">
+<meta name="theme-color" content="#1e5a3c">
+<link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..500;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/style.css?v=4">
+<link rel="stylesheet" href="/assets/css/ascii-art.css">
+<script src="/assets/js/ascii-art.js" defer></script>
+</head>
+<body class="ascii-page">
+<nav class="nav" aria-label="Main"><a class="mark" href="/">Ali Mohsen Maruf</a><a href="/">Home</a><a href="/projects">Projects</a><a href="/ask">Ask</a><a class="cta" href="/#contact">Contact</a></nav>
+<main class="maker">
+<a class="back-link" href="/projects">← All projects</a>
+<div class="maker-layout">
+<section class="maker-intro">
+<p class="eyebrow">A tiny video tool</p>
+<h1>Make it<br><em>ASCII.</em></h1>
+<p class="intro-copy">Drop in a video. Turn it into a portrait reel made from characters. Your video stays in this browser.</p>
+<div class="steps"><span><b>01</b> Choose a video</span><span><b>02</b> Set the detail</span><span><b>03</b> Export your reel</span></div>
+</section>
+<section class="workbench" aria-label="ASCII reel maker">
+<div class="preview-shell">
+<div class="preview-top"><span>PREVIEW <i></i></span><span id="preview-ratio">9:16</span></div>
+<div class="preview-stage" id="preview-stage">
+<canvas id="ascii-canvas" width="540" height="960" aria-label="ASCII video preview"></canvas>
+<div class="preview-empty" id="preview-empty"><span class="upload-mark">＋</span><strong>Your reel starts here</strong><small>Choose a video to see the ASCII preview</small></div>
+<video id="source-video" playsinline muted></video>
+</div>
+<div class="preview-bottom"><span id="video-time">00:00</span><span id="preview-state">READY WHEN YOU ARE</span></div>
+</div>
+<div class="tool-controls">
+<label class="upload-button" for="video-file"><span>Choose a video</span><small>MP4, WebM, or MOV · up to 150 MB</small></label>
+<input id="video-file" type="file" accept="video/*">
+<div class="detail-control"><div><label for="detail">Character detail</label><output id="detail-value" for="detail">90 columns</output></div><input id="detail" type="range" min="48" max="120" value="90"></div>
+<button class="export-button" id="export" type="button" disabled><span>Export ASCII reel</span><span aria-hidden="true">↗</span></button>
+<a class="download-button" id="download" hidden>Download reel <span aria-hidden="true">↓</span></a>
+<p class="tool-status" id="tool-status" role="status" aria-live="polite">Pick a video to get started.</p>
+<p class="privacy-note">Your file is processed on your device and is not uploaded.</p>
+</div>
+</section>
+</div>
+</main>
+<footer class="maker-footer"><span>ASCII ART REEL MAKER</span><a href="/">ALI MOHSEN MARUF ↗</a></footer>
+</body>
+</html>
